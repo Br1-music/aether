@@ -13,17 +13,17 @@
   <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="manifest" href="./manifest.webmanifest">
 
-  <!-- Bricolage Grotesque matching Aether Android -->
+  <!-- Archivo SemiBold (titles/prominent) + Schibsted Grotesk Regular (body) matching Aether Android -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600&family=Schibsted+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="./styles.css">
 
   <!-- Universal Browser Playback Engines (HLS + MPEG-TS) -->
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/mpegts.js@1.7.3/dist/mpegts.min.js" defer></script>
-  <script src="./app.js" defer></script>
+  <script type="module" src="./app.js"></script>
 </head>
 <body>
   <header class="topbar">
@@ -118,10 +118,6 @@
       </div>
 
       <div id="catalogContent"></div>
-
-      <div id="loadMoreWrap" class="load-more-wrap hidden">
-        <button class="btn btn-cyan" id="loadMoreBtn">Carica altri risultati</button>
-      </div>
     </section>
   </main>
 
@@ -219,7 +215,8 @@
           <label for="proxyUrlInput">URL Proxy CORS / HLS personale (opzionale)</label>
           <input type="url" id="proxyUrlInput" placeholder="https://aether-proxy.tuo-account.workers.dev/?url=">
         </div>
-        <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px;">
+        <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px;">
+          <button type="button" class="btn" id="clearCacheBtn">Svuota cache locale</button>
           <button type="button" class="btn btn-danger" id="clearProxyBtn">Rimuovi proxy</button>
           <button type="submit" class="btn btn-primary">Salva impostazioni</button>
         </div>
@@ -256,13 +253,25 @@
 
         <div class="video-stage">
           <video id="aetherVideo" controls playsinline autoplay></video>
+          <div id="playerSkeleton" class="player-skeleton hidden" aria-live="polite">
+            <div class="spinner" style="margin:0;"></div>
+            <div id="playerSkeletonTitle" class="player-skeleton-title">Caricamento canale...</div>
+            <div id="playerSkeletonSub" class="player-skeleton-sub">Connessione al flusso...</div>
+            <div class="player-skeleton-bars" aria-hidden="true">
+              <div class="player-skeleton-bar"></div>
+              <div class="player-skeleton-bar short"></div>
+            </div>
+          </div>
         </div>
 
         <div class="player-footer">
-          <div id="playerStatus" class="player-status">Connessione al flusso...</div>
+          <div class="player-status-wrap">
+            <div id="playerStatus" class="player-status">Connessione al flusso...</div>
+            <span id="playerZapHint" class="zap-hint hidden">↑ ↓ ← → zapping</span>
+          </div>
           <div class="player-actions">
-            <button class="btn" id="playerPrevBtn" title="Canale precedente">‹ Precedente</button>
-            <button class="btn" id="playerNextBtn" title="Canale successivo">Successivo ›</button>
+            <button class="btn" id="playerPrevBtn" title="Canale precedente (↑ / ←)">‹ Precedente</button>
+            <button class="btn" id="playerNextBtn" title="Canale successivo (↓ / →)">Successivo ›</button>
             <button class="btn btn-cyan" id="playerRetryEngineBtn">Cambia motore</button>
             <button class="btn" id="playerPipBtn">PiP</button>
             <button class="btn btn-primary" id="playerFullscreenBtn">Schermo intero</button>
