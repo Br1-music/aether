@@ -18,11 +18,20 @@ import {
 import { parseM3uInBackground, normalizeXtreamInBackground } from './parser-client.js';
 import { VirtualGrid } from './virtual-grid.js';
 import { AetherVideoPlayer } from './player.js';
+import { HomeDashboardController } from './home-dashboard.js';
+import { CinematicCatalogController } from './cinematic-catalog.js';
+import {
+  getApiSportsKey,
+  saveApiSportsKey,
+  clearSportsCache,
+  fetchLiveSportEvents,
+} from './sports-api.js';
 
 const STORAGE_PROFILES_KEY = 'aether_web_profiles_v1';
 const STORAGE_ACTIVE_ID_KEY = 'aether_web_active_profile_v1';
 const STORAGE_FAVORITES_KEY = 'aether_web_favorites_v1';
 const STORAGE_PROXY_KEY = 'aether_web_proxy_url_v1';
+const STORAGE_WATCH_HISTORY_KEY = 'aether_web_watch_history_v1';
 const SYNC_PREFIX = 'AETHER1-';
 const SEARCH_DEBOUNCE_MS = 300;
 const VIRTUAL_OVERSCAN = 5;
@@ -31,8 +40,9 @@ const state = {
   profiles: [],
   activeProfileId: null,
   favorites: new Set(),
+  watchHistory: [],
   proxyUrl: '',
-  tab: 'live', // 'live' | 'movies' | 'series' | 'favorites'
+  tab: 'home', // 'home' | 'live' | 'movies' | 'series' | 'favorites'
   category: 'Tutti',
   search: '',
   catalog: {
@@ -45,11 +55,22 @@ const state = {
     movies: [],
     series: [],
   },
+  epgMap: new Map(),
+  sportsState: {
+    events: [],
+    liveCount: 0,
+    source: 'none',
+    hasApiSportsKey: false,
+    error: '',
+  },
+  sportsLoading: false,
+  sportsFetchedOnce: false,
   cacheUpdatedAt: null,
   loadedFromCache: false,
   catalogVersion: 0,
   favoritesVersion: 0,
   loadRequestId: 0,
+  epgFetchToken: 0,
 };
 
 // Track broken image URLs so scrolling back renders the SVG fallback immediately
@@ -229,6 +250,8 @@ const el = {
   heroAddXtreamBtn: $('heroAddXtreamBtn'),
   heroAddM3uBtn: $('heroAddM3uBtn'),
 
+  homeView: $('homeView'),
+  cinematicView: $('cinematicView'),
   catalogView: $('catalogView'),
   categoryStrip: $('categoryStrip'),
   catalogSummary: $('catalogSummary'),
@@ -259,6 +282,8 @@ const el = {
   closeSettingsModalBtn: $('closeSettingsModalBtn'),
   webSettingsForm: $('webSettingsForm'),
   proxyUrlInput: $('proxyUrlInput'),
+  apiSportsKeyInput: $('apiSportsKeyInput'),
+  clearApiSportsKeyBtn: $('clearApiSportsKeyBtn'),
   clearProxyBtn: $('clearProxyBtn'),
   clearCacheBtn: $('clearCacheBtn'),
 
@@ -288,6 +313,8 @@ const el = {
 
 let virtualGrid = null;
 let videoPlayer = null;
+let homeController = null;
+let cinematicController = null;
 let lastCategoryStripKey = null;
 
 // ── Base64URL Android Sync Codec (1:1 with AetherWebSyncCodec.kt) ───────────
@@ -367,9 +394,65 @@ function loadLightweightSettings() {
       const arr = JSON.parse(rawFav);
       if (Array.isArray(arr)) state.favorites = new Set(arr);
     }
+    const rawHistory = localStorage.getItem(STORAGE_WATCH_HISTORY_KEY);
+    if (rawHistory) {
+      const hist = JSON.parse(rawHistory);
+      if (Array.isArray(hist)) state.watchHistory = hist;
+    }
     state.proxyUrl = (localStorage.getItem(STORAGE_PROXY_KEY) || '').trim();
   } catch {
     // Ignore corrupted localStorage gracefully
+  }
+}
+
+function saveWatchHistory() {
+  try {
+    localStorage.setItem(STORAGE_WATCH_HISTORY_KEY, JSON.stringify(state.watchHistory.slice(0, 30)));
+  } catch {}
+}
+
+function recordWatchProgress(item, positionSec, durationSec) {
+  if (!item || item.kind === 'live' || !item.streamUrl) return;
+  const pos = Math.floor(Number(positionSec) || 0);
+  const dur = Math.floor(Number(durationSec) || 0);
+  if (pos < 2) return;
+
+  const entryId = item.id || item.streamUrl;
+  // Remove if effectively finished (>= 96%)
+  if (dur > 60 && pos / dur >= 0.96) {
+    state.watchHistory = state.watchHistory.filter((h) => h.id !== entryId);
+    saveWatchHistory();
+    return;
+  }
+
+  const nextEntry = {
+    id: entryId,
+    kind: item.kind || 'movies',
+    isEpisode: Boolean(item.isEpisode),
+    seriesId: item.seriesId || '',
+    title: item.title || 'Contenuto',
+    subtitle: item.subtitle || item.category || '',
+    category: item.category || '',
+    logo: item.logo || '',
+    backdrop: item.backdrop || '',
+    streamUrl: item.streamUrl,
+    positionSec: pos,
+    durationSec: dur,
+    updatedAt: Date.now(),
+  };
+
+  state.watchHistory = [
+    nextEntry,
+    ...state.watchHistory.filter((h) => h.id !== entryId),
+  ].slice(0, 30);
+  saveWatchHistory();
+}
+
+function removeWatchHistoryEntry(entryId) {
+  state.watchHistory = state.watchHistory.filter((h) => h.id !== entryId);
+  saveWatchHistory();
+  if (state.tab === 'home' || state.tab === 'movies' || state.tab === 'series') {
+    renderCurrentView();
   }
 }
 
@@ -527,14 +610,118 @@ function applyCatalogData(data, updatedAt, fromCache) {
   state.loadedFromCache = Boolean(fromCache);
   state.category = 'Tutti';
   state.catalogVersion += 1;
+  state.epgMap = new Map();
   lastCategoryStripKey = null;
-
-  if (state.tab === 'live' && live.length === 0 && movies.length > 0) {
-    setActiveTab('movies', false);
-  }
+  if (cinematicController) cinematicController.resetForNewCatalog();
 
   updateTabCounts();
-  renderCatalog();
+  renderCurrentView();
+  prefetchHomeShortEpg();
+  ensureSportsEventsLoaded(false);
+}
+
+// ── API-Sports Live Events & Background Xtream Short EPG ────────────────────
+async function ensureSportsEventsLoaded(forceRefresh = false) {
+  if (state.sportsLoading && !forceRefresh) return;
+  if (!forceRefresh && state.sportsFetchedOnce && state.sportsState.events.length > 0) return;
+
+  state.sportsLoading = true;
+  if (state.tab === 'home' && getActiveProfile()) renderHomeView();
+
+  try {
+    const res = await fetchLiveSportEvents({ forceRefresh });
+    state.sportsState = res;
+    state.sportsFetchedOnce = true;
+  } catch {
+    state.sportsFetchedOnce = true;
+  } finally {
+    state.sportsLoading = false;
+    if (state.tab === 'home' && getActiveProfile()) renderHomeView();
+  }
+}
+
+function decodeXtreamBase64Text(b64) {
+  if (!b64) return '';
+  try {
+    const bin = atob(String(b64));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder('utf-8', { fatal: false }).decode(bytes).trim();
+  } catch {
+    return String(b64);
+  }
+}
+
+async function prefetchHomeShortEpg() {
+  const profile = getActiveProfile();
+  if (!profile || profile.type !== 'XTREAM' || state.catalog.live.length === 0) return;
+
+  const token = ++state.epgFetchToken;
+  const base = normalizeServer(profile.serverUrl);
+  const u = encodeURIComponent(profile.username);
+  const p = encodeURIComponent(profile.password);
+
+  // Pick up to 8 diverse leading channels with streamId
+  const candidates = [];
+  const seenCats = new Set();
+  for (let i = 0; i < state.catalog.live.length && candidates.length < 8; i++) {
+    const ch = state.catalog.live[i];
+    if (!ch.streamId) continue;
+    if (!seenCats.has(ch.category) || candidates.length < 4) {
+      seenCats.add(ch.category);
+      candidates.push(ch);
+    }
+  }
+
+  let anyUpdated = false;
+  await Promise.all(
+    candidates.map(async (ch) => {
+      try {
+        const url = `${base}/player_api.php?username=${u}&password=${p}&action=get_short_epg&stream_id=${encodeURIComponent(ch.streamId)}&limit=2`;
+        const data = await fetchJson(url);
+        if (token !== state.epgFetchToken) return;
+        const listings = data && Array.isArray(data.epg_listings) ? data.epg_listings : [];
+        if (listings.length === 0) return;
+
+        const cur = listings[0];
+        const next = listings[1];
+        const nowTitle = decodeXtreamBase64Text(cur.title);
+        if (!nowTitle) return;
+
+        const nowSec = Math.floor(Date.now() / 1000);
+        const startTs = Number(cur.start_timestamp) || 0;
+        const stopTs = Number(cur.stop_timestamp) || 0;
+        let progress = 0;
+        if (startTs > 0 && stopTs > startTs) {
+          progress = Math.max(0.05, Math.min(0.98, (nowSec - startTs) / (stopTs - startTs)));
+        }
+        const fmtHHMM = (ts) => {
+          if (!ts) return '';
+          try {
+            return new Date(ts * 1000).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+          } catch {
+            return '';
+          }
+        };
+        const timeRange = startTs && stopTs ? `${fmtHHMM(startTs)} - ${fmtHHMM(stopTs)}` : '';
+
+        state.epgMap.set(ch.id, {
+          nowTitle,
+          nextTitle: next ? decodeXtreamBase64Text(next.title) : '',
+          description: decodeXtreamBase64Text(cur.description),
+          timeRange,
+          progress,
+        });
+        anyUpdated = true;
+      } catch {
+        // Ignore EPG errors per channel
+      }
+    })
+  );
+
+  if (anyUpdated && token === state.epgFetchToken && state.tab === 'home' && getActiveProfile()) {
+    renderHomeView();
+  }
 }
 
 async function fetchAndParseXtream(profile) {
@@ -655,7 +842,12 @@ async function loadActiveProfileCatalog({ forceRefresh = false } = {}) {
 // ── UI Rendering ────────────────────────────────────────────────────────────
 function showOnboarding(visible) {
   el.onboardingView.classList.toggle('hidden', !visible);
-  el.catalogView.classList.toggle('hidden', visible);
+  if (visible) {
+    el.homeView.classList.add('hidden');
+    el.cinematicView.classList.add('hidden');
+    el.catalogView.classList.add('hidden');
+    if (homeController) homeController.pauseAutoAdvance();
+  }
 }
 
 function showBanner(msg, isError = false) {
@@ -669,8 +861,73 @@ function hideBanner() {
 }
 
 function setLoader(visible, text = 'Caricamento...') {
+  if (visible) {
+    el.homeView.classList.add('hidden');
+    el.cinematicView.classList.add('hidden');
+    el.catalogView.classList.remove('hidden');
+  }
   el.catalogLoader.classList.toggle('hidden', !visible);
   el.catalogLoaderText.textContent = text;
+}
+
+function renderHomeView() {
+  if (!homeController) return;
+  homeController.render({
+    catalog: state.catalog,
+    favoritesSet: state.favorites,
+    watchHistory: state.watchHistory,
+    epgMap: state.epgMap,
+    sportsState: state.sportsState,
+    sportsLoading: state.sportsLoading,
+    searchQuery: state.search,
+    activeProfile: getActiveProfile(),
+  });
+}
+
+function renderCinematicView(mode) {
+  if (!cinematicController) return;
+  cinematicController.render({
+    mode,
+    items: mode === 'series' ? state.catalog.series : state.catalog.movies,
+    categories: mode === 'series' ? state.categories.series : state.categories.movies,
+    favoritesSet: state.favorites,
+    watchHistory: state.watchHistory,
+    searchQuery: state.search,
+    activeProfile: getActiveProfile(),
+  });
+}
+
+function renderCurrentView() {
+  if (!getActiveProfile()) {
+    showOnboarding(true);
+    return;
+  }
+  el.onboardingView.classList.add('hidden');
+
+  if (state.tab === 'home') {
+    el.homeView.classList.remove('hidden');
+    el.cinematicView.classList.add('hidden');
+    el.catalogView.classList.add('hidden');
+    renderHomeView();
+    ensureSportsEventsLoaded(false);
+    return;
+  }
+
+  if (homeController) homeController.pauseAutoAdvance();
+
+  if (state.tab === 'movies' || state.tab === 'series') {
+    el.homeView.classList.add('hidden');
+    el.catalogView.classList.add('hidden');
+    el.cinematicView.classList.remove('hidden');
+    renderCinematicView(state.tab);
+    return;
+  }
+
+  // Live TV & Favorites use high-speed VirtualGrid inside #catalogView
+  el.homeView.classList.add('hidden');
+  el.cinematicView.classList.add('hidden');
+  el.catalogView.classList.remove('hidden');
+  renderCatalog();
 }
 
 function updateTabCounts() {
@@ -954,6 +1211,17 @@ function buildPosterCard(item, list, index) {
   return card;
 }
 
+function toggleFavoriteById(itemId) {
+  const isNowActive = !state.favorites.has(itemId);
+  if (isNowActive) state.favorites.add(itemId);
+  else state.favorites.delete(itemId);
+
+  state.favoritesVersion += 1;
+  saveLightweightSettings();
+  updateTabCounts();
+  return isNowActive;
+}
+
 function buildFavButton(itemId) {
   const btn = document.createElement('button');
   btn.type = 'button';
@@ -967,16 +1235,12 @@ function buildFavButton(itemId) {
 
   btn.onclick = (ev) => {
     ev.stopPropagation();
-    const isNowActive = !state.favorites.has(itemId);
-    if (isNowActive) state.favorites.add(itemId);
-    else state.favorites.delete(itemId);
-
-    state.favoritesVersion += 1;
-    saveLightweightSettings();
-    updateTabCounts();
+    const isNowActive = toggleFavoriteById(itemId);
 
     if (state.tab === 'favorites') {
       renderCatalog();
+    } else if (state.tab === 'home' || state.tab === 'movies' || state.tab === 'series') {
+      renderCurrentView();
     } else {
       syncVisual(isNowActive);
     }
@@ -1034,8 +1298,13 @@ async function openSeriesEpisodes(seriesItem) {
         return {
           id: `xt_ep_${ep.id}`,
           kind: 'movies',
+          isEpisode: true,
+          seriesId: seriesItem.seriesId || '',
           title: `${seriesItem.title} · S${selectedSeason}E${ep.episode_num || ''}`,
+          subtitle: ep.title || `Stagione ${selectedSeason} · Episodio ${ep.episode_num || ''}`,
           category: ep.title || `Episodio ${ep.episode_num || ''}`,
+          logo: (ep.info && ep.info.movie_image) || seriesItem.logo || '',
+          backdrop: (ep.info && ep.info.movie_image) || seriesItem.backdrop || seriesItem.logo || '',
           streamUrl: `${base}/series/${u}/${p}/${ep.id}.${ext}`,
         };
       });
@@ -1108,28 +1377,60 @@ function selectSourceTab(tabName) {
   el.m3uForm.classList.toggle('hidden', tabName !== 'm3u');
 }
 
-function setActiveTab(tabName, shouldRender = true) {
+function setActiveTab(tabName, shouldRender = true, initialCategory = 'Tutti') {
   state.tab = tabName;
-  state.category = 'Tutti';
+  state.category = initialCategory || 'Tutti';
   el.navTabs.forEach((b) => b.classList.toggle('active', b.dataset.tab === tabName));
   if (shouldRender && getActiveProfile()) {
     window.scrollTo({ top: 0, behavior: 'instant' });
-    renderCatalog();
+    renderCurrentView();
   }
+}
+
+function openSettingsModal({ focusApiSports = false } = {}) {
+  el.proxyUrlInput.value = state.proxyUrl;
+  if (el.apiSportsKeyInput) {
+    el.apiSportsKeyInput.value = getApiSportsKey();
+  }
+  openModal(el.settingsModal);
+  if (focusApiSports && el.apiSportsKeyInput) {
+    setTimeout(() => el.apiSportsKeyInput.focus(), 60);
+  }
+}
+
+function resumeWatchHistoryEntry(entry) {
+  if (!entry || !entry.streamUrl) return;
+  videoPlayer.open(
+    {
+      id: entry.id,
+      kind: entry.kind || 'movies',
+      isEpisode: Boolean(entry.isEpisode),
+      seriesId: entry.seriesId || '',
+      title: entry.title,
+      subtitle: entry.subtitle || entry.category || '',
+      category: entry.category || '',
+      logo: entry.logo || '',
+      backdrop: entry.backdrop || '',
+      streamUrl: entry.streamUrl,
+    },
+    [],
+    -1,
+    { startTimeSec: Number(entry.positionSec) || 0 }
+  );
 }
 
 // ── Event Binding ───────────────────────────────────────────────────────────
 function bindEvents() {
   const debouncedSearchApply = debounce((value) => {
     state.search = value;
-    if (getActiveProfile()) renderCatalog();
+    if (getActiveProfile()) renderCurrentView();
   }, SEARCH_DEBOUNCE_MS);
 
   el.brandHomeBtn.onclick = () => {
     debouncedSearchApply.cancel();
     state.search = '';
     el.searchInput.value = '';
-    setActiveTab('live');
+    setActiveTab('home');
   };
 
   el.navTabs.forEach((btn) => {
@@ -1231,10 +1532,7 @@ function bindEvents() {
     loadActiveProfileCatalog({ forceRefresh: true });
   });
 
-  el.openSettingsModalBtn.onclick = () => {
-    el.proxyUrlInput.value = state.proxyUrl;
-    openModal(el.settingsModal);
-  };
+  el.openSettingsModalBtn.onclick = () => openSettingsModal();
   el.closeSettingsModalBtn.onclick = () => closeModal(el.settingsModal);
 
   el.clearProxyBtn.onclick = () => {
@@ -1245,9 +1543,23 @@ function bindEvents() {
     showBanner('Proxy rimosso.');
   };
 
+  if (el.clearApiSportsKeyBtn) {
+    el.clearApiSportsKeyBtn.onclick = () => {
+      if (el.apiSportsKeyInput) el.apiSportsKeyInput.value = '';
+      saveApiSportsKey('');
+      clearSportsCache();
+      state.sportsFetchedOnce = false;
+      closeModal(el.settingsModal);
+      showBanner('Chiave API-Sports rimossa.');
+      ensureSportsEventsLoaded(true);
+    };
+  }
+
   if (el.clearCacheBtn) {
     el.clearCacheBtn.onclick = async () => {
       await clearAllCachedCatalogs();
+      clearSportsCache();
+      state.sportsFetchedOnce = false;
       closeModal(el.settingsModal);
       showBanner('Cache IndexedDB svuotata. Premi "Aggiorna lista" per ricaricare dalla sorgente.');
     };
@@ -1255,11 +1567,28 @@ function bindEvents() {
 
   el.webSettingsForm.addEventListener('submit', (ev) => {
     ev.preventDefault();
+    const prevProxy = state.proxyUrl;
+    const prevApiKey = getApiSportsKey();
     state.proxyUrl = el.proxyUrlInput.value.trim();
+    const nextApiKey = el.apiSportsKeyInput ? el.apiSportsKeyInput.value.trim() : prevApiKey;
     saveLightweightSettings();
+    saveApiSportsKey(nextApiKey);
     closeModal(el.settingsModal);
-    showBanner(state.proxyUrl ? 'Proxy salvato. Ricaricamento playlist...' : 'Impostazioni salvate.');
-    if (getActiveProfile()) loadActiveProfileCatalog({ forceRefresh: true });
+
+    if (nextApiKey !== prevApiKey) {
+      clearSportsCache();
+      state.sportsFetchedOnce = false;
+      ensureSportsEventsLoaded(true);
+    }
+
+    if (state.proxyUrl !== prevProxy && getActiveProfile()) {
+      showBanner(state.proxyUrl ? 'Proxy salvato. Ricaricamento playlist...' : 'Impostazioni salvate.');
+      loadActiveProfileCatalog({ forceRefresh: true });
+    } else if (nextApiKey !== prevApiKey) {
+      showBanner(nextApiKey ? 'Chiave API-Sports salvata! Aggiornamento eventi sportivi live...' : 'Impostazioni salvate.');
+    } else {
+      showBanner('Impostazioni salvate.');
+    }
   });
 
   // Explicit user-triggered network refresh
@@ -1318,6 +1647,65 @@ function importFromUrlHashIfPresent() {
 async function init() {
   virtualGrid = new VirtualGrid(el.catalogContent, { overscan: VIRTUAL_OVERSCAN });
 
+  homeController = new HomeDashboardController(el.homeView, {
+    failedImageUrls,
+    onSwitchTab: (tab) => setActiveTab(tab),
+    onPlayItem: (item, list, idx) => videoPlayer.open(item, list, idx),
+    onPlayLiveChannel: (ch) => {
+      const idx = state.catalog.live.findIndex((c) => c.id === ch.id);
+      videoPlayer.open(ch, state.catalog.live, idx >= 0 ? idx : 0);
+    },
+    onOpenSeries: (seriesItem) => openSeriesEpisodes(seriesItem),
+    onResumeWatchEntry: (entry) => resumeWatchHistoryEntry(entry),
+    onRemoveWatchEntry: (entryId) => removeWatchHistoryEntry(entryId),
+    onToggleFavorite: (itemId) => {
+      toggleFavoriteById(itemId);
+      renderHomeView();
+    },
+    onRerenderHome: () => renderHomeView(),
+    onOpenSportCategory: (sportCat) => {
+      setActiveTab('live', true, sportCat || 'Tutti');
+    },
+    onOpenSportEventWithoutChannel: (ev, sportCat) => {
+      if (sportCat) {
+        setActiveTab('live', true, sportCat);
+        showBanner(`Nessun canale esatto trovato per ${ev.homeTeam} vs ${ev.awayTeam}: aperti i canali "${sportCat}".`);
+      } else {
+        setActiveTab('live');
+        showBanner(`Evento ${ev.homeTeam} vs ${ev.awayTeam} (${ev.leagueName}): cerca il canale nella sezione Live TV.`);
+      }
+    },
+    onRefreshSports: () => ensureSportsEventsLoaded(true),
+    onOpenApiSportsSettings: () => openSettingsModal({ focusApiSports: true }),
+    onRefreshCatalog: () => loadActiveProfileCatalog({ forceRefresh: true }),
+    canCopySyncLink: () => Boolean(encodeProfileToSyncCode(getActiveProfile())),
+    onCopySyncLink: () => el.copySyncLinkBtn.click(),
+    onClearSearch: () => {
+      state.search = '';
+      el.searchInput.value = '';
+      renderCurrentView();
+    },
+  });
+
+  cinematicController = new CinematicCatalogController(el.cinematicView, {
+    failedImageUrls,
+    onPlayItem: (item, list, idx) => videoPlayer.open(item, list, idx),
+    onOpenSeries: (seriesItem) => openSeriesEpisodes(seriesItem),
+    onResumeWatchEntry: (entry) => resumeWatchHistoryEntry(entry),
+    onToggleFavorite: (itemId) => {
+      toggleFavoriteById(itemId);
+      if (state.tab === 'movies' || state.tab === 'series') {
+        renderCinematicView(state.tab);
+      }
+    },
+    onClearSearch: () => {
+      state.search = '';
+      el.searchInput.value = '';
+      renderCurrentView();
+    },
+    onRefreshCatalog: () => loadActiveProfileCatalog({ forceRefresh: true }),
+  });
+
   videoPlayer = new AetherVideoPlayer(
     {
       modal: el.playerModal,
@@ -1340,7 +1728,14 @@ async function init() {
       proxifyUrl,
       hasProxy: () => Boolean(state.proxyUrl),
       onOpenModal: openModal,
-      onCloseModal: closeModal,
+      onCloseModal: (modal) => {
+        closeModal(modal);
+        // Refresh Continue Watching shelf immediately after closing VOD player
+        if (state.tab === 'home' || state.tab === 'movies' || state.tab === 'series') {
+          renderCurrentView();
+        }
+      },
+      onProgress: (item, curSec, durSec) => recordWatchProgress(item, curSec, durSec),
     }
   );
 

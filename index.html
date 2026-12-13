@@ -33,7 +33,8 @@
     </div>
 
     <nav class="nav-tabs" aria-label="Sezioni">
-      <button class="nav-tab active" data-tab="live">Live TV <span class="tab-count" id="countLive">0</span></button>
+      <button class="nav-tab active" data-tab="home">Home</button>
+      <button class="nav-tab" data-tab="live">Live TV <span class="tab-count" id="countLive">0</span></button>
       <button class="nav-tab" data-tab="movies">Film <span class="tab-count" id="countMovies">0</span></button>
       <button class="nav-tab" data-tab="series">Serie TV <span class="tab-count" id="countSeries">0</span></button>
       <button class="nav-tab" data-tab="favorites">Preferiti <span class="tab-count" id="countFav">0</span></button>
@@ -100,7 +101,13 @@
       </div>
     </section>
 
-    <!-- Catalog view -->
+    <!-- Home Dashboard view (mirrors Android HomeDashboardTab.kt) -->
+    <section id="homeView" class="home-view hidden"></section>
+
+    <!-- Cinematic Catalog view for Film & Serie TV (mirrors Android VodTab.kt / SeriesTab.kt) -->
+    <section id="cinematicView" class="cinematic-view hidden"></section>
+
+    <!-- Catalog view (Live TV & Favorites VirtualGrid) -->
     <section id="catalogView" class="hidden">
       <div id="categoryStrip" class="category-strip"></div>
 
@@ -215,8 +222,18 @@
           <label for="proxyUrlInput">URL Proxy CORS / HLS personale (opzionale)</label>
           <input type="url" id="proxyUrlInput" placeholder="https://aether-proxy.tuo-account.workers.dev/?url=">
         </div>
+
+        <div class="hint-box" style="margin-top:14px;">
+          <strong>Eventi Live Sport (API-Sports):</strong> inserisci la tua chiave personale di <strong>API-Sports</strong> (<code>v3.football.api-sports.io</code> / <code>v1.basketball.api-sports.io</code>) per mostrare risultati, minuti live, stemmi ufficiali e badge competizione nella sezione <em>Sport in onda oggi</em>. La chiave resta salvata solo localmente nel tuo browser.
+        </div>
+        <div class="field">
+          <label for="apiSportsKeyInput">Chiave API-Sports (opzionale)</label>
+          <input type="password" id="apiSportsKeyInput" placeholder="Incolla la tua x-apisports-key..." autocomplete="off">
+        </div>
+
         <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px;">
           <button type="button" class="btn" id="clearCacheBtn">Svuota cache locale</button>
+          <button type="button" class="btn btn-danger" id="clearApiSportsKeyBtn">Rimuovi chiave Sport</button>
           <button type="button" class="btn btn-danger" id="clearProxyBtn">Rimuovi proxy</button>
           <button type="submit" class="btn btn-primary">Salva impostazioni</button>
         </div>

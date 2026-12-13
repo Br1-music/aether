@@ -23,6 +23,8 @@ export default {
     if (ref) upstreamHeaders.set('Referer', ref);
     const range = request.headers.get('Range');
     if (range) upstreamHeaders.set('Range', range);
+    const apiSportsKey = request.headers.get('x-apisports-key');
+    if (apiSportsKey) upstreamHeaders.set('x-apisports-key', apiSportsKey);
 
     const upstream = await fetch(target, {
       method: request.method === 'HEAD' ? 'HEAD' : 'GET',

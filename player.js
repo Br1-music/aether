@@ -13,6 +13,7 @@ export class AetherVideoPlayer {
     this.hasProxy = callbacks.hasProxy;
     this.onOpenModal = callbacks.onOpenModal;
     this.onCloseModal = callbacks.onCloseModal;
+    this.onProgress = typeof callbacks.onProgress === 'function' ? callbacks.onProgress : null;
 
     this.hls = null;
     this.mpegts = null;
@@ -26,6 +27,8 @@ export class AetherVideoPlayer {
     this.currentIndex = -1;
     this.engineOrder = [];
     this.engineIndex = 0;
+    this._pendingStartSec = 0;
+    this._lastProgressSentAt = 0;
 
     this._bindControls();
   }
@@ -124,13 +127,18 @@ export class AetherVideoPlayer {
     } catch {}
   }
 
-  open(item, list = [], index = -1) {
+  open(item, list = [], index = -1, options = {}) {
     if (!item) return;
+    // Flush progress of any previous VOD item before switching
+    this._emitProgress(true);
+
     this.currentItem = item;
     this.currentList = Array.isArray(list) ? list : [];
     this.currentIndex = index;
     this.engineOrder = this._detectEnginesForItem(item);
     this.engineIndex = 0;
+    this._pendingStartSec = item.kind !== 'live' && Number(options.startTimeSec) > 1 ? Number(options.startTimeSec) : 0;
+    this._lastProgressSentAt = 0;
 
     this.dom.titleEl.textContent = item.title || 'Riproduzione';
     this.dom.subtitleEl.textContent = item.category || '';
@@ -147,10 +155,27 @@ export class AetherVideoPlayer {
   }
 
   close() {
+    this._emitProgress(true);
     this.destroyEngines();
     this._hideSkeleton();
     this.currentItem = null;
+    this._pendingStartSec = 0;
     this.onCloseModal(this.dom.modal);
+  }
+
+  _emitProgress(force = false) {
+    if (!this.onProgress || !this.currentItem || this.currentItem.kind === 'live') return;
+    const video = this.dom.video;
+    if (!video) return;
+    const cur = Number(video.currentTime) || 0;
+    const dur = Number.isFinite(video.duration) && video.duration > 0 ? Number(video.duration) : 0;
+    if (cur < 1) return;
+    const now = Date.now();
+    if (!force && now - this._lastProgressSentAt < 5000) return;
+    this._lastProgressSentAt = now;
+    try {
+      this.onProgress(this.currentItem, cur, dur);
+    } catch {}
   }
 
   zap(delta) {
@@ -278,14 +303,41 @@ export class AetherVideoPlayer {
     const { signal } = controller;
     const video = this.dom.video;
 
+    const applyPendingSeek = () => {
+      if (sessionToken !== this.sessionId || this._pendingStartSec <= 0) return;
+      if (Number.isFinite(video.duration) && video.duration > 5) {
+        const target = Math.min(this._pendingStartSec, Math.max(0, video.duration - 5));
+        this._pendingStartSec = 0;
+        try { video.currentTime = target; } catch {}
+      }
+    };
+
     const onReady = () => {
       if (sessionToken !== this.sessionId) return;
+      applyPendingSeek();
       this._hideSkeleton();
       this._setStatus(`In riproduzione · ${engineLabel}`);
     };
 
+    video.addEventListener('loadedmetadata', applyPendingSeek, { signal });
     video.addEventListener('playing', onReady, { signal });
     video.addEventListener('canplay', onReady, { signal });
+    video.addEventListener(
+      'timeupdate',
+      () => {
+        if (sessionToken !== this.sessionId) return;
+        this._emitProgress(false);
+      },
+      { signal }
+    );
+    video.addEventListener(
+      'pause',
+      () => {
+        if (sessionToken !== this.sessionId) return;
+        this._emitProgress(true);
+      },
+      { signal }
+    );
     video.addEventListener(
       'waiting',
       () => {

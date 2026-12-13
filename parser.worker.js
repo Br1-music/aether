@@ -208,6 +208,23 @@ function parseM3uText(text, jobId, onProgress) {
   };
 }
 
+function extractYearFromTitle(title) {
+  const m = String(title || '').match(/\b(19\d{2}|20[0-3]\d)\b/);
+  return m ? m[1] : '';
+}
+
+function extractBackdrop(entry) {
+  if (!entry) return '';
+  if (Array.isArray(entry.backdrop_path) && entry.backdrop_path.length > 0) {
+    const first = String(entry.backdrop_path[0] || '').trim();
+    if (first.startsWith('http')) return first;
+  }
+  if (typeof entry.backdrop_path === 'string' && entry.backdrop_path.startsWith('http')) {
+    return entry.backdrop_path.trim();
+  }
+  return '';
+}
+
 function normalizeXtreamPayload(payload) {
   const {
     base,
@@ -269,6 +286,8 @@ function normalizeXtreamPayload(payload) {
       const ext = String(m.container_extension || 'mp4').replace(/^\./, '') || 'mp4';
       const title = String(m.name || 'Film');
       const category = vodCatMap.get(String(m.category_id || '')) || 'Film';
+      const rawYear = String(m.year || m.releaseDate || '').slice(0, 4);
+      const year = /^\d{4}$/.test(rawYear) ? rawYear : extractYearFromTitle(title);
       movies.push({
         id: `xt_vod_${sid}`,
         kind: 'movies',
@@ -276,8 +295,12 @@ function normalizeXtreamPayload(payload) {
         title,
         category,
         logo: String(m.stream_icon || ''),
+        backdrop: extractBackdrop(m),
         rating: m.rating ? String(m.rating).slice(0, 4) : '',
-        year: '',
+        year,
+        added: Number(m.added) || 0,
+        genre: String(m.genre || ''),
+        plot: String(m.plot || ''),
         streamUrl: `${base}/movie/${u}/${p}/${sid}.${ext}`,
         _search: `${title} ${category}`.toLowerCase(),
       });
@@ -292,6 +315,8 @@ function normalizeXtreamPayload(payload) {
       const sid = String(s.series_id || '');
       const title = String(s.name || 'Serie TV');
       const category = seriesCatMap.get(String(s.category_id || '')) || 'Serie TV';
+      const rawYear = String(s.releaseDate || s.year || '').slice(0, 4);
+      const year = /^\d{4}$/.test(rawYear) ? rawYear : extractYearFromTitle(title);
       series.push({
         id: `xt_series_${sid}`,
         kind: 'series',
@@ -299,9 +324,14 @@ function normalizeXtreamPayload(payload) {
         title,
         category,
         logo: String(s.cover || ''),
+        backdrop: extractBackdrop(s),
         rating: s.rating ? String(s.rating).slice(0, 4) : '',
-        year: String(s.releaseDate || '').slice(0, 4),
+        year,
+        added: Number(s.last_modified || s.added) || 0,
+        genre: String(s.genre || ''),
         plot: String(s.plot || ''),
+        cast: String(s.cast || ''),
+        director: String(s.director || ''),
         _search: `${title} ${category}`.toLowerCase(),
       });
     }
