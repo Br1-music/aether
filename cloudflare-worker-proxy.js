@@ -17,20 +17,29 @@ export default {
       return new Response('Invalid or restricted URL', { status: 400, headers: corsHeaders() });
     }
 
+    const uaParam = reqUrl.searchParams.get('ua') || '';
+    const refParam = reqUrl.searchParams.get('ref') || '';
     const upstreamHeaders = new Headers();
-    upstreamHeaders.set('User-Agent', reqUrl.searchParams.get('ua') || 'VLC/3.0.20 LibVLC/3.0.20');
-    const ref = reqUrl.searchParams.get('ref');
-    if (ref) upstreamHeaders.set('Referer', ref);
+    upstreamHeaders.set('User-Agent', uaParam || 'VLC/3.0.20 LibVLC/3.0.20');
+    if (refParam) upstreamHeaders.set('Referer', refParam);
     const range = request.headers.get('Range');
     if (range) upstreamHeaders.set('Range', range);
     const apiSportsKey = request.headers.get('x-apisports-key');
     if (apiSportsKey) upstreamHeaders.set('x-apisports-key', apiSportsKey);
 
-    const upstream = await fetch(target, {
-      method: request.method === 'HEAD' ? 'HEAD' : 'GET',
-      headers: upstreamHeaders,
-      redirect: 'follow',
-    });
+    let upstream;
+    try {
+      upstream = await fetch(target, {
+        method: request.method === 'HEAD' ? 'HEAD' : 'GET',
+        headers: upstreamHeaders,
+        redirect: 'follow',
+      });
+    } catch (err) {
+      return new Response(`Upstream fetch failed: ${err && err.message ? err.message : err}`, {
+        status: 502,
+        headers: corsHeaders(),
+      });
+    }
 
     const contentType = upstream.headers.get('Content-Type') || '';
     const finalUrl = upstream.url || target;
@@ -41,9 +50,12 @@ export default {
     const outHeaders = new Headers(corsHeaders());
     if (isHls && upstream.ok) {
       const text = await upstream.text();
+      const extraSuffix =
+        (uaParam ? `&ua=${encodeURIComponent(uaParam)}` : '') +
+        (refParam ? `&ref=${encodeURIComponent(refParam)}` : '');
       const proxyOrigin = `${reqUrl.origin}${reqUrl.pathname}?url=`;
-      const rewritten = text.startsWith('#EXTM3U')
-        ? rewriteM3u8(text, finalUrl, proxyOrigin)
+      const rewritten = text.trimStart().startsWith('#EXTM3U')
+        ? rewriteM3u8(text, finalUrl, proxyOrigin, extraSuffix)
         : text;
       outHeaders.set('Content-Type', 'application/vnd.apple.mpegurl; charset=utf-8');
       return new Response(rewritten, { status: 200, headers: outHeaders });
@@ -62,6 +74,7 @@ function corsHeaders() {
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
     'Access-Control-Allow-Headers': '*',
+    'Access-Control-Expose-Headers': 'Content-Length, Content-Range, Accept-Ranges, Content-Type',
     'Cache-Control': 'no-store',
   };
 }
@@ -81,7 +94,7 @@ function isSafeTarget(raw) {
   }
 }
 
-function rewriteM3u8(manifest, baseUrl, proxyPrefix) {
+function rewriteM3u8(manifest, baseUrl, proxyPrefix, extraSuffix = '') {
   return manifest
     .split(/\r?\n/)
     .map((line) => {
@@ -90,11 +103,11 @@ function rewriteM3u8(manifest, baseUrl, proxyPrefix) {
       if (trimmed.startsWith('#')) {
         return line.replace(/URI="([^"]+)"/gi, (_, uri) => {
           const abs = new URL(uri, baseUrl).toString();
-          return `URI="${proxyPrefix}${encodeURIComponent(abs)}"`;
+          return `URI="${proxyPrefix}${encodeURIComponent(abs)}${extraSuffix}"`;
         });
       }
       const abs = new URL(trimmed, baseUrl).toString();
-      return `${proxyPrefix}${encodeURIComponent(abs)}`;
+      return `${proxyPrefix}${encodeURIComponent(abs)}${extraSuffix}`;
     })
     .join('\n');
 }

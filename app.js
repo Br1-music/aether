@@ -21,11 +21,17 @@ import { AetherVideoPlayer } from './player.js';
 import { HomeDashboardController } from './home-dashboard.js';
 import { CinematicCatalogController } from './cinematic-catalog.js';
 import {
-  getApiSportsKey,
-  saveApiSportsKey,
   clearSportsCache,
   fetchLiveSportEvents,
+  isSportsChannel,
+  isFreeToAirChannel,
+  isExcludedEntertainmentOrCinema,
 } from './sports-api.js';
+import {
+  getCustomTmdbKey,
+  saveCustomTmdbKey,
+  clearTmdbCache,
+} from './tmdb-api.js';
 
 const STORAGE_PROFILES_KEY = 'aether_web_profiles_v1';
 const STORAGE_ACTIVE_ID_KEY = 'aether_web_active_profile_v1';
@@ -282,8 +288,7 @@ const el = {
   closeSettingsModalBtn: $('closeSettingsModalBtn'),
   webSettingsForm: $('webSettingsForm'),
   proxyUrlInput: $('proxyUrlInput'),
-  apiSportsKeyInput: $('apiSportsKeyInput'),
-  clearApiSportsKeyBtn: $('clearApiSportsKeyBtn'),
+  tmdbKeyInput: $('tmdbKeyInput'),
   clearProxyBtn: $('clearProxyBtn'),
   clearCacheBtn: $('clearCacheBtn'),
 
@@ -298,10 +303,19 @@ const el = {
   closePlayerModalBtn: $('closePlayerModalBtn'),
   playerTitle: $('playerTitle'),
   playerSubtitle: $('playerSubtitle'),
+  playerVideoStage: $('playerVideoStage'),
   video: $('aetherVideo'),
+  playerUnmuteBtn: $('playerUnmuteBtn'),
   playerSkeleton: $('playerSkeleton'),
   playerSkeletonTitle: $('playerSkeletonTitle'),
   playerSkeletonSub: $('playerSkeletonSub'),
+  playerErrorOverlay: $('playerErrorOverlay'),
+  playerErrorTitle: $('playerErrorTitle'),
+  playerErrorDetail: $('playerErrorDetail'),
+  playerErrorProxyBtn: $('playerErrorProxyBtn'),
+  playerErrorRetryBtn: $('playerErrorRetryBtn'),
+  playerErrorCopyBtn: $('playerErrorCopyBtn'),
+  playerErrorDirectBtn: $('playerErrorDirectBtn'),
   playerStatus: $('playerStatus'),
   playerZapHint: $('playerZapHint'),
   playerPrevBtn: $('playerPrevBtn'),
@@ -554,20 +568,31 @@ function normalizeServer(url) {
   return s.replace(/\/+$/, '');
 }
 
-function proxifyUrl(url) {
+function proxifyUrl(url, item = null) {
   const clean = String(url || '').trim();
   if (!clean) return '';
   if (!state.proxyUrl) return clean;
+
+  const activeProfile = getActiveProfile();
+  const ua = (item && item.userAgent) || (activeProfile && activeProfile.userAgent) || '';
+  const ref = (item && item.referer) || '';
+
+  let proxied;
   if (state.proxyUrl.includes('{url}')) {
-    return state.proxyUrl.replace('{url}', encodeURIComponent(clean));
+    proxied = state.proxyUrl.replace('{url}', encodeURIComponent(clean));
+  } else {
+    const sep =
+      state.proxyUrl.endsWith('=') || state.proxyUrl.endsWith('?')
+        ? ''
+        : state.proxyUrl.includes('?')
+          ? '&url='
+          : '?url=';
+    proxied = state.proxyUrl + sep + encodeURIComponent(clean);
   }
-  const sep =
-    state.proxyUrl.endsWith('=') || state.proxyUrl.endsWith('?')
-      ? ''
-      : state.proxyUrl.includes('?')
-        ? '&url='
-        : '?url=';
-  return state.proxyUrl + sep + encodeURIComponent(clean);
+
+  if (ua && proxied.includes('?')) proxied += `&ua=${encodeURIComponent(ua)}`;
+  if (ref && proxied.includes('?')) proxied += `&ref=${encodeURIComponent(ref)}`;
+  return proxied;
 }
 
 async function fetchText(url) {
@@ -661,63 +686,125 @@ async function prefetchHomeShortEpg() {
   const u = encodeURIComponent(profile.username);
   const p = encodeURIComponent(profile.password);
 
-  // Pick up to 8 diverse leading channels with streamId
+  // Build prioritized EPG queue:
+  // 1) Leading live channels for "Cosa c'è in TV oggi"
+  // 2) Playable Sports-category channels (excluding cinema/entertainment)
+  // 3) Playable Free-to-Air TV channels ("TV in chiaro") to catch live sports on Rai/Mediaset/TV8/Nove/La7/Cielo
   const candidates = [];
+  const seenIds = new Set();
   const seenCats = new Set();
-  for (let i = 0; i < state.catalog.live.length && candidates.length < 8; i++) {
+
+  const pushCandidate = (ch) => {
+    if (!ch || !ch.streamId || !ch.streamUrl || seenIds.has(ch.id)) return false;
+    seenIds.add(ch.id);
+    candidates.push(ch);
+    return true;
+  };
+
+  let leadingCount = 0;
+  for (let i = 0; i < state.catalog.live.length && leadingCount < 8; i++) {
     const ch = state.catalog.live[i];
-    if (!ch.streamId) continue;
-    if (!seenCats.has(ch.category) || candidates.length < 4) {
+    if (!ch.streamId || !ch.streamUrl) continue;
+    if (!seenCats.has(ch.category) || leadingCount < 4) {
       seenCats.add(ch.category);
-      candidates.push(ch);
+      if (pushCandidate(ch)) leadingCount++;
     }
   }
 
+  let sportCount = 0;
+  for (let i = 0; i < state.catalog.live.length && sportCount < 44; i++) {
+    const ch = state.catalog.live[i];
+    if (isSportsChannel(ch) && pushCandidate(ch)) {
+      sportCount++;
+    }
+  }
+
+  let ftaCount = 0;
+  for (let i = 0; i < state.catalog.live.length && ftaCount < 16; i++) {
+    const ch = state.catalog.live[i];
+    if (!isExcludedEntertainmentOrCinema(ch) && isFreeToAirChannel(ch) && pushCandidate(ch)) {
+      ftaCount++;
+    }
+  }
+
+  const fmtHHMM = (ts) => {
+    if (!ts) return '';
+    try {
+      return new Date(ts * 1000).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+    } catch {
+      return '';
+    }
+  };
+
   let anyUpdated = false;
-  await Promise.all(
-    candidates.map(async (ch) => {
-      try {
-        const url = `${base}/player_api.php?username=${u}&password=${p}&action=get_short_epg&stream_id=${encodeURIComponent(ch.streamId)}&limit=2`;
-        const data = await fetchJson(url);
-        if (token !== state.epgFetchToken) return;
-        const listings = data && Array.isArray(data.epg_listings) ? data.epg_listings : [];
-        if (listings.length === 0) return;
+  const BATCH_SIZE = 8;
+  for (let offset = 0; offset < candidates.length; offset += BATCH_SIZE) {
+    if (token !== state.epgFetchToken) return;
+    const batch = candidates.slice(offset, offset + BATCH_SIZE);
+    let batchUpdated = false;
 
-        const cur = listings[0];
-        const next = listings[1];
-        const nowTitle = decodeXtreamBase64Text(cur.title);
-        if (!nowTitle) return;
+    await Promise.all(
+      batch.map(async (ch) => {
+        try {
+          const url = `${base}/player_api.php?username=${u}&password=${p}&action=get_short_epg&stream_id=${encodeURIComponent(ch.streamId)}&limit=3`;
+          const data = await fetchJson(url);
+          if (token !== state.epgFetchToken) return;
+          const listings = data && Array.isArray(data.epg_listings) ? data.epg_listings : [];
+          if (listings.length === 0) return;
 
-        const nowSec = Math.floor(Date.now() / 1000);
-        const startTs = Number(cur.start_timestamp) || 0;
-        const stopTs = Number(cur.stop_timestamp) || 0;
-        let progress = 0;
-        if (startTs > 0 && stopTs > startTs) {
-          progress = Math.max(0.05, Math.min(0.98, (nowSec - startTs) / (stopTs - startTs)));
-        }
-        const fmtHHMM = (ts) => {
-          if (!ts) return '';
-          try {
-            return new Date(ts * 1000).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
-          } catch {
-            return '';
+          const nowSec = Math.floor(Date.now() / 1000);
+          // Pick the listing actually airing RIGHT NOW whenever timestamps exist
+          let curIdx = listings.findIndex((item) => {
+            const st = Number(item.start_timestamp) || 0;
+            const en = Number(item.stop_timestamp) || 0;
+            return st > 0 && en > st && nowSec >= st && nowSec <= en;
+          });
+          let isLive = curIdx >= 0;
+          if (curIdx < 0) {
+            curIdx = 0;
+            const st0 = Number(listings[0].start_timestamp) || 0;
+            const en0 = Number(listings[0].stop_timestamp) || 0;
+            isLive = st0 === 0 || en0 === 0 ? true : (nowSec >= st0 && nowSec <= en0);
           }
-        };
-        const timeRange = startTs && stopTs ? `${fmtHHMM(startTs)} - ${fmtHHMM(stopTs)}` : '';
 
-        state.epgMap.set(ch.id, {
-          nowTitle,
-          nextTitle: next ? decodeXtreamBase64Text(next.title) : '',
-          description: decodeXtreamBase64Text(cur.description),
-          timeRange,
-          progress,
-        });
-        anyUpdated = true;
-      } catch {
-        // Ignore EPG errors per channel
-      }
-    })
-  );
+          const cur = listings[curIdx];
+          const next = listings[curIdx + 1];
+          const nowTitle = decodeXtreamBase64Text(cur.title);
+          if (!nowTitle) return;
+
+          const startTs = Number(cur.start_timestamp) || 0;
+          const stopTs = Number(cur.stop_timestamp) || 0;
+          let progress = 0;
+          if (startTs > 0 && stopTs > startTs) {
+            progress = Math.max(0.05, Math.min(0.98, (nowSec - startTs) / (stopTs - startTs)));
+          }
+          const timeStart = startTs ? fmtHHMM(startTs) : '';
+          const timeRange = startTs && stopTs ? `${fmtHHMM(startTs)} - ${fmtHHMM(stopTs)}` : '';
+
+          state.epgMap.set(ch.id, {
+            nowTitle,
+            nextTitle: next ? decodeXtreamBase64Text(next.title) : '',
+            description: decodeXtreamBase64Text(cur.description),
+            timeStart,
+            timeRange,
+            startTs,
+            stopTs,
+            isLive,
+            progress,
+          });
+          anyUpdated = true;
+          batchUpdated = true;
+        } catch {
+          // Ignore EPG errors per channel
+        }
+      })
+    );
+
+    // Progressive refresh after first batch so live sport cards appear fast
+    if (batchUpdated && offset === 0 && token === state.epgFetchToken && state.tab === 'home' && getActiveProfile()) {
+      renderHomeView();
+    }
+  }
 
   if (anyUpdated && token === state.epgFetchToken && state.tab === 'home' && getActiveProfile()) {
     renderHomeView();
@@ -1387,14 +1474,14 @@ function setActiveTab(tabName, shouldRender = true, initialCategory = 'Tutti') {
   }
 }
 
-function openSettingsModal({ focusApiSports = false } = {}) {
+function openSettingsModal({ focusProxy = false } = {}) {
   el.proxyUrlInput.value = state.proxyUrl;
-  if (el.apiSportsKeyInput) {
-    el.apiSportsKeyInput.value = getApiSportsKey();
+  if (el.tmdbKeyInput) {
+    el.tmdbKeyInput.value = getCustomTmdbKey();
   }
   openModal(el.settingsModal);
-  if (focusApiSports && el.apiSportsKeyInput) {
-    setTimeout(() => el.apiSportsKeyInput.focus(), 60);
+  if (focusProxy && el.proxyUrlInput) {
+    setTimeout(() => el.proxyUrlInput.focus(), 60);
   }
 }
 
@@ -1543,49 +1630,37 @@ function bindEvents() {
     showBanner('Proxy rimosso.');
   };
 
-  if (el.clearApiSportsKeyBtn) {
-    el.clearApiSportsKeyBtn.onclick = () => {
-      if (el.apiSportsKeyInput) el.apiSportsKeyInput.value = '';
-      saveApiSportsKey('');
-      clearSportsCache();
-      state.sportsFetchedOnce = false;
-      closeModal(el.settingsModal);
-      showBanner('Chiave API-Sports rimossa.');
-      ensureSportsEventsLoaded(true);
-    };
-  }
-
   if (el.clearCacheBtn) {
     el.clearCacheBtn.onclick = async () => {
       await clearAllCachedCatalogs();
       clearSportsCache();
+      clearTmdbCache();
       state.sportsFetchedOnce = false;
       closeModal(el.settingsModal);
-      showBanner('Cache IndexedDB svuotata. Premi "Aggiorna lista" per ricaricare dalla sorgente.');
+      showBanner('Cache locale, Sport e TMDB svuotate. Premi "Aggiorna lista" per ricaricare dalla sorgente.');
     };
   }
 
   el.webSettingsForm.addEventListener('submit', (ev) => {
     ev.preventDefault();
     const prevProxy = state.proxyUrl;
-    const prevApiKey = getApiSportsKey();
+    const prevTmdbKey = getCustomTmdbKey();
     state.proxyUrl = el.proxyUrlInput.value.trim();
-    const nextApiKey = el.apiSportsKeyInput ? el.apiSportsKeyInput.value.trim() : prevApiKey;
+    const nextTmdbKey = el.tmdbKeyInput ? el.tmdbKeyInput.value.trim() : prevTmdbKey;
     saveLightweightSettings();
-    saveApiSportsKey(nextApiKey);
+    saveCustomTmdbKey(nextTmdbKey);
     closeModal(el.settingsModal);
 
-    if (nextApiKey !== prevApiKey) {
-      clearSportsCache();
-      state.sportsFetchedOnce = false;
-      ensureSportsEventsLoaded(true);
+    if (nextTmdbKey !== prevTmdbKey) {
+      clearTmdbCache();
+      if (getActiveProfile()) renderCurrentView();
     }
 
     if (state.proxyUrl !== prevProxy && getActiveProfile()) {
       showBanner(state.proxyUrl ? 'Proxy salvato. Ricaricamento playlist...' : 'Impostazioni salvate.');
       loadActiveProfileCatalog({ forceRefresh: true });
-    } else if (nextApiKey !== prevApiKey) {
-      showBanner(nextApiKey ? 'Chiave API-Sports salvata! Aggiornamento eventi sportivi live...' : 'Impostazioni salvate.');
+    } else if (nextTmdbKey !== prevTmdbKey) {
+      showBanner('Chiave TMDB aggiornata! Ricaricamento loghi e sfondi...');
     } else {
       showBanner('Impostazioni salvate.');
     }
@@ -1666,17 +1741,10 @@ async function init() {
     onOpenSportCategory: (sportCat) => {
       setActiveTab('live', true, sportCat || 'Tutti');
     },
-    onOpenSportEventWithoutChannel: (ev, sportCat) => {
-      if (sportCat) {
-        setActiveTab('live', true, sportCat);
-        showBanner(`Nessun canale esatto trovato per ${ev.homeTeam} vs ${ev.awayTeam}: aperti i canali "${sportCat}".`);
-      } else {
-        setActiveTab('live');
-        showBanner(`Evento ${ev.homeTeam} vs ${ev.awayTeam} (${ev.leagueName}): cerca il canale nella sezione Live TV.`);
-      }
+    onRefreshSports: () => {
+      prefetchHomeShortEpg();
+      ensureSportsEventsLoaded(true);
     },
-    onRefreshSports: () => ensureSportsEventsLoaded(true),
-    onOpenApiSportsSettings: () => openSettingsModal({ focusApiSports: true }),
     onRefreshCatalog: () => loadActiveProfileCatalog({ forceRefresh: true }),
     canCopySyncLink: () => Boolean(encodeProfileToSyncCode(getActiveProfile())),
     onCopySyncLink: () => el.copySyncLinkBtn.click(),
@@ -1709,13 +1777,22 @@ async function init() {
   videoPlayer = new AetherVideoPlayer(
     {
       modal: el.playerModal,
+      stageEl: el.playerVideoStage,
       video: el.video,
       titleEl: el.playerTitle,
       subtitleEl: el.playerSubtitle,
       statusEl: el.playerStatus,
+      unmuteBtn: el.playerUnmuteBtn,
       skeletonEl: el.playerSkeleton,
       skeletonTitleEl: el.playerSkeletonTitle,
       skeletonSubEl: el.playerSkeletonSub,
+      errorOverlayEl: el.playerErrorOverlay,
+      errorTitleEl: el.playerErrorTitle,
+      errorDetailEl: el.playerErrorDetail,
+      errorProxyBtn: el.playerErrorProxyBtn,
+      errorRetryBtn: el.playerErrorRetryBtn,
+      errorCopyBtn: el.playerErrorCopyBtn,
+      errorDirectBtn: el.playerErrorDirectBtn,
       zapHintEl: el.playerZapHint,
       prevBtn: el.playerPrevBtn,
       nextBtn: el.playerNextBtn,
@@ -1727,6 +1804,7 @@ async function init() {
     {
       proxifyUrl,
       hasProxy: () => Boolean(state.proxyUrl),
+      onOpenProxySettings: () => openSettingsModal({ focusProxy: true }),
       onOpenModal: openModal,
       onCloseModal: (modal) => {
         closeModal(modal);

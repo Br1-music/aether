@@ -20,9 +20,9 @@
 
   <link rel="stylesheet" href="./styles.css">
 
-  <!-- Universal Browser Playback Engines (HLS + MPEG-TS) -->
-  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/mpegts.js@1.7.3/dist/mpegts.min.js" defer></script>
+  <!-- Universal Browser Playback Engines (HLS + MPEG-TS) with automatic CDN fallback -->
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js" onerror="var s=document.createElement('script');s.src='https://unpkg.com/hls.js@1.5.17/dist/hls.min.js';document.head.appendChild(s);" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/mpegts.js@1.7.3/dist/mpegts.min.js" onerror="var s=document.createElement('script');s.src='https://unpkg.com/mpegts.js@1.7.3/dist/mpegts.min.js';document.head.appendChild(s);" defer></script>
   <script type="module" src="./app.js"></script>
 </head>
 <body>
@@ -224,16 +224,15 @@
         </div>
 
         <div class="hint-box" style="margin-top:14px;">
-          <strong>Eventi Live Sport (API-Sports):</strong> inserisci la tua chiave personale di <strong>API-Sports</strong> (<code>v3.football.api-sports.io</code> / <code>v1.basketball.api-sports.io</code>) per mostrare risultati, minuti live, stemmi ufficiali e badge competizione nella sezione <em>Sport in onda oggi</em>. La chiave resta salvata solo localmente nel tuo browser.
+          <strong>TMDB (Loghi titoli &amp; Wallpaper):</strong> Aether Web usa già automaticamente la chiave API TMDB integrata nell'app per caricare loghi ufficiali trasparenti e sfondi widescreen per Film e Serie TV. Se desideri, puoi inserire una chiave personalizzata (v3 o token v4).
         </div>
         <div class="field">
-          <label for="apiSportsKeyInput">Chiave API-Sports (opzionale)</label>
-          <input type="password" id="apiSportsKeyInput" placeholder="Incolla la tua x-apisports-key..." autocomplete="off">
+          <label for="tmdbKeyInput">Chiave API TMDB personalizzata (opzionale)</label>
+          <input type="password" id="tmdbKeyInput" placeholder="Lascia vuoto per usare la chiave TMDB integrata nell'app..." autocomplete="off">
         </div>
 
         <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px;">
           <button type="button" class="btn" id="clearCacheBtn">Svuota cache locale</button>
-          <button type="button" class="btn btn-danger" id="clearApiSportsKeyBtn">Rimuovi chiave Sport</button>
           <button type="button" class="btn btn-danger" id="clearProxyBtn">Rimuovi proxy</button>
           <button type="submit" class="btn btn-primary">Salva impostazioni</button>
         </div>
@@ -268,8 +267,9 @@
           <button class="btn btn-icon" id="closePlayerModalBtn" aria-label="Chiudi player">✕</button>
         </div>
 
-        <div class="video-stage">
+        <div class="video-stage" id="playerVideoStage">
           <video id="aetherVideo" controls playsinline autoplay></video>
+          <button type="button" id="playerUnmuteBtn" class="player-unmute-pill hidden">🔊 Attiva audio</button>
           <div id="playerSkeleton" class="player-skeleton hidden" aria-live="polite">
             <div class="spinner" style="margin:0;"></div>
             <div id="playerSkeletonTitle" class="player-skeleton-title">Caricamento canale...</div>
@@ -277,6 +277,17 @@
             <div class="player-skeleton-bars" aria-hidden="true">
               <div class="player-skeleton-bar"></div>
               <div class="player-skeleton-bar short"></div>
+            </div>
+          </div>
+          <div id="playerErrorOverlay" class="player-error-overlay hidden" aria-live="assertive">
+            <div class="player-error-icon" aria-hidden="true">⚠</div>
+            <div id="playerErrorTitle" class="player-error-title">Impossibile avviare lo streaming</div>
+            <p id="playerErrorDetail" class="player-error-detail"></p>
+            <div class="player-error-actions">
+              <button type="button" class="btn btn-primary" id="playerErrorProxyBtn">⚙ Configura Proxy CORS</button>
+              <button type="button" class="btn btn-cyan" id="playerErrorRetryBtn">↻ Riprova</button>
+              <button type="button" class="btn" id="playerErrorCopyBtn">📋 Copia URL (VLC)</button>
+              <button type="button" class="btn" id="playerErrorDirectBtn">↗ Apri stream</button>
             </div>
           </div>
         </div>

@@ -272,6 +272,7 @@ function normalizeXtreamPayload(payload) {
         logo: String(ch.stream_icon || ''),
         streamUrl: `${base}/live/${u}/${p}/${sid}.m3u8`,
         fallbackTsUrl: `${base}/live/${u}/${p}/${sid}.ts`,
+        directTsUrl: `${base}/${u}/${p}/${sid}`,
         _search: `${title} ${category}`.toLowerCase(),
       });
     }
@@ -292,6 +293,7 @@ function normalizeXtreamPayload(payload) {
         id: `xt_vod_${sid}`,
         kind: 'movies',
         streamId: sid,
+        tmdbId: String(m.tmdb || m.tmdb_id || '').trim(),
         title,
         category,
         logo: String(m.stream_icon || ''),
@@ -321,6 +323,7 @@ function normalizeXtreamPayload(payload) {
         id: `xt_series_${sid}`,
         kind: 'series',
         seriesId: sid,
+        tmdbId: String(s.tmdb || s.tmdb_id || '').trim(),
         title,
         category,
         logo: String(s.cover || ''),

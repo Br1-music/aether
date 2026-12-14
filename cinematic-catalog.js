@@ -9,6 +9,7 @@
  */
 
 import { formatWatchProgressSummary } from './home-dashboard.js';
+import { getCachedTmdbForItem, enrichMediaItemWithTmdb } from './tmdb-api.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const INITIAL_SHELVES_BATCH = 10;
@@ -288,6 +289,7 @@ export class CinematicCatalogController {
       heroWrap.className = 'cinematic-hero-mount';
       this.heroMount = heroWrap;
       this._renderHeroInto(heroWrap, highlighted, mode, activeProfile, favoritesSet);
+      this._prefetchTopTmdb(filtered.slice(0, 6), mode);
       frag.appendChild(heroWrap);
     } else {
       this.heroMount = null;
@@ -678,19 +680,46 @@ export class CinematicCatalogController {
     return tag;
   }
 
-  // ── 3. Full-Bleed Cinematic Hero Stage ─────────────────────────────────────
+  _prefetchTopTmdb(items, mode) {
+    const mediaType = mode === 'series' ? 'tv' : 'movie';
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      if (!it || getCachedTmdbForItem(it, mediaType)) continue;
+      enrichMediaItemWithTmdb(it, mediaType).catch(() => {});
+    }
+  }
+
+  // ── 3. Full-Bleed Cinematic Hero Stage (with TMDB Official Logo & Widescreen Wallpaper) ─
   _renderHeroInto(mount, item, mode, activeProfile, favoritesSet) {
+    const mediaType = mode === 'series' ? 'tv' : 'movie';
+    const tmdb = getCachedTmdbForItem(item, mediaType);
+
+    if (!tmdb) {
+      const requestedId = item.id;
+      enrichMediaItemWithTmdb(item, mediaType).then((resolved) => {
+        if (!resolved || !this.heroMount || mount !== this.heroMount) return;
+        const st = this.tabStates[mode];
+        if (!st || st.highlightedId !== requestedId) return;
+        this._renderHeroInto(mount, item, mode, activeProfile, favoritesSet);
+      });
+    }
+
     const stage = document.createElement('section');
     stage.className = 'cinematic-hero-stage';
 
-    const backdropUrl = (item.backdrop && !this.failedUrls.has(item.backdrop) ? item.backdrop : '') ||
-      (item.logo && !this.failedUrls.has(item.logo) ? item.logo : '');
+    const tmdbBackdrop = tmdb && tmdb.backdropUrl && !this.failedUrls.has(tmdb.backdropUrl) ? tmdb.backdropUrl : '';
+    const itemBackdrop = item.backdrop && !this.failedUrls.has(item.backdrop) ? item.backdrop : '';
+    const tmdbPoster = tmdb && tmdb.posterUrl && !this.failedUrls.has(tmdb.posterUrl) ? tmdb.posterUrl : '';
+    const itemPoster = item.logo && !this.failedUrls.has(item.logo) ? item.logo : '';
+    const bestWidescreenBackdrop = tmdbBackdrop || itemBackdrop;
+    const bestPoster = itemPoster || tmdbPoster;
+    const bgUrl = bestWidescreenBackdrop || bestPoster;
 
-    if (backdropUrl) {
+    if (bgUrl) {
       const bg = this._createImg(
-        backdropUrl,
+        bgUrl,
         item.title,
-        item.backdrop ? 'cinematic-hero-bg' : 'cinematic-hero-bg is-poster-ambient',
+        bestWidescreenBackdrop ? 'cinematic-hero-bg is-tmdb-wallpaper' : 'cinematic-hero-bg is-poster-ambient',
         (img) => img.remove()
       );
       stage.appendChild(bg);
@@ -712,29 +741,70 @@ export class CinematicCatalogController {
     sourceLine.textContent = `${(activeProfile && activeProfile.name) || 'Aether'} · ${item.category || (mode === 'series' ? 'Serie TV' : 'Film')}`;
     meta.appendChild(sourceLine);
 
-    const title = document.createElement('h2');
-    title.className = 'cinematic-hero-title';
-    title.textContent = item.title;
-    meta.appendChild(title);
+    // Official transparent TMDB title logo with crisp Archivo title fallback
+    const officialLogoUrl =
+      tmdb && tmdb.officialLogoUrl && !this.failedUrls.has(tmdb.officialLogoUrl)
+        ? tmdb.officialLogoUrl
+        : '';
 
-    // Rounded metadata pills (Gold ★ rating | Cyan year | Indigo genre/category)
+    const buildTextTitle = () => {
+      const title = document.createElement('h2');
+      title.className = 'cinematic-hero-title';
+      title.textContent = (tmdb && tmdb.title) || item.title;
+      return title;
+    };
+
+    if (officialLogoUrl) {
+      const logoWrap = document.createElement('div');
+      logoWrap.className = 'cinematic-hero-logo-wrap';
+      const logoImg = this._createImg(
+        officialLogoUrl,
+        (tmdb && tmdb.title) || item.title,
+        'cinematic-hero-logo',
+        () => {
+          logoWrap.replaceWith(buildTextTitle());
+        }
+      );
+      logoWrap.appendChild(logoImg);
+      meta.appendChild(logoWrap);
+    } else {
+      meta.appendChild(buildTextTitle());
+    }
+
+    // Rounded metadata pills (Gold ★ rating | Cyan year | Duration/Seasons | Indigo genre)
     const pills = document.createElement('div');
     pills.className = 'cinematic-meta-pills';
-    const ratingVal = parseItemRating(item);
+    const ratingVal = (tmdb && tmdb.voteAverage > 0.1 ? tmdb.voteAverage : 0) || parseItemRating(item);
     if (ratingVal > 0) {
       const p = document.createElement('span');
       p.className = 'meta-pill gold';
       p.textContent = `★ ${ratingVal.toFixed(1)}`;
       pills.appendChild(p);
     }
-    const yearVal = parseItemYear(item);
+    const yearVal = (tmdb && tmdb.releaseYear ? parseInt(tmdb.releaseYear, 10) : 0) || parseItemYear(item);
     if (yearVal > 0) {
       const p = document.createElement('span');
       p.className = 'meta-pill cyan';
       p.textContent = String(yearVal);
       pills.appendChild(p);
     }
-    const genreText = item.genre || item.category;
+    if (tmdb && mode === 'series' && tmdb.numberOfSeasons > 0) {
+      const p = document.createElement('span');
+      p.className = 'meta-pill indigo';
+      p.textContent = tmdb.numberOfSeasons === 1 ? '1 stagione' : `${tmdb.numberOfSeasons} stagioni`;
+      pills.appendChild(p);
+    } else if (tmdb && tmdb.runtimeMinutes > 0) {
+      const h = Math.floor(tmdb.runtimeMinutes / 60);
+      const m = tmdb.runtimeMinutes % 60;
+      const p = document.createElement('span');
+      p.className = 'meta-pill indigo';
+      p.textContent = h > 0 ? `${h}h ${m}m` : `${m} min`;
+      pills.appendChild(p);
+    }
+    const genreText =
+      (tmdb && Array.isArray(tmdb.genres) && tmdb.genres.length > 0 ? tmdb.genres.join(' · ') : '') ||
+      item.genre ||
+      item.category;
     if (genreText) {
       const p = document.createElement('span');
       p.className = 'meta-pill indigo';
@@ -746,18 +816,21 @@ export class CinematicCatalogController {
     const plot = document.createElement('p');
     plot.className = 'cinematic-hero-plot';
     plot.textContent =
+      (tmdb && tmdb.overview) ||
       item.plot ||
       (mode === 'series'
         ? 'Apri la scheda per esplorare stagioni, episodi e riprendere la visione istantaneamente.'
         : 'Avvia la riproduzione in streaming ad alta fluidità con salvataggio automatico del punto di visione.');
     meta.appendChild(plot);
 
-    if (item.cast || item.director) {
+    const directorText = (tmdb && tmdb.director) || item.director || '';
+    const castText = (tmdb && tmdb.castNames) || item.cast || '';
+    if (castText || directorText) {
       const cast = document.createElement('div');
       cast.className = 'cinematic-hero-cast';
       cast.textContent = [
-        item.director ? `Regia: ${item.director}` : '',
-        item.cast ? `Cast: ${item.cast}` : '',
+        directorText ? `Regia: ${directorText}` : '',
+        castText ? `Cast: ${castText}` : '',
       ]
         .filter(Boolean)
         .join(' · ');
@@ -789,15 +862,16 @@ export class CinematicCatalogController {
     ctaRow.append(playBtn, favBtn);
     meta.appendChild(ctaRow);
 
-    // Right framed 2:3 crisp poster preview
+    // Right framed 2:3 crisp poster preview (prefers crisp TMDB poster when available)
     const posterBox = document.createElement('div');
     posterBox.className = 'cinematic-hero-poster';
     posterBox.onclick = () => {
       if (mode === 'series') this.cb.onOpenSeries(item);
       else this.cb.onPlayItem(item, [item], 0);
     };
-    if (item.logo && !this.failedUrls.has(item.logo)) {
-      const img = this._createImg(item.logo, item.title, '', () => {
+    const framedPosterUrl = tmdbPoster || itemPoster;
+    if (framedPosterUrl) {
+      const img = this._createImg(framedPosterUrl, item.title, '', () => {
         posterBox.replaceChildren(this._buildPosterFallback(item.title));
       });
       posterBox.appendChild(img);

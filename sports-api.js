@@ -15,9 +15,24 @@ const LIVE_CACHE_TTL_MS = 2 * 60 * 1000; // 2 min cache for live scores/minutes
 const DAILY_CACHE_TTL_MS = 15 * 60 * 1000; // 15 min cache for daily schedule
 const TEAM_CACHE_TTL_MS = 60 * 60 * 1000; // 60 min cache for team crests
 
-// ── Broadcaster & Sport Detection Regexes (1:1 with Android) ─────────────────
+// ── Broadcaster, Sport, Free-to-Air & Exclusion Regexes (1:1 with Android) ───
+export const CINEMA_ENTERTAINMENT_RE =
+  /\b(cinema|cine\s*\d*|movie|movies|film|films|serie\s*tv|series|intrattenimento|entertainment|primafila|prima\s*fila|sky\s*uno|sky\s*atlantic|sky\s*serie|sky\s*cinema|sky\s*arte|sky\s*nature|sky\s*documentaries|sky\s*investigation|comedy|crime|drama|action|thriller|horror|romance|family|cult|suspense|kids|cartoni|cartoon|boing|k2|frisbee|super!|nick|disney|pixar|anime|documentar[iy]|discovery|nat\s*geo|national\s*geographic|history|focus|giallo|top\s*crime|real\s*time|food\s*network|hgtv|dmax|motor\s*trend|musica|music|mtv|vh1|radio|shopping|qvc|adult|xxx|18\+|erotic|playboy|brazzers|hustler|vod|on\s*demand)\b/i;
+
+export const FREE_TO_AIR_CHANNEL_RE =
+  /\b(rai\s*[12345]|rai\s*uno|rai\s*due|rai\s*tre|rai\s*sport|raisport|canale\s*5|italia\s*[12]|rete\s*4|la\s*7|la7d?|tv\s*8|tv8|nove|9\s*hd|cielo|20\s*mediaset|mediaset\s*20|venti|rai\s*movie|iris|twentyseven|la\s*5|mediaset\s*extra|italia\s*due|tgcom|dtt|digitale\s*terrestre|tv\s*in\s*chiaro|nazionali|generalisti)\b/i;
+
 export const SPORT_CHANNEL_RE =
   /\b(sport|sports|calcio|football|soccer|dazn|eurosport|raisport|rai\s*sport|sportitalia|supertennis|skysport|sky\s*sports?|sky\s*calcio|now\s*sport|prime\s*video\s*(?:sport|calcio|champions|live|eventi|ppv|\d)|amazon\s*prime\s*(?:sport|live|\d)|apple\s*tv\+?\s*(?:mls|sport|live|\d)|mls\s*(?:season\s*pass|pass|live|\d)?|como\s*tv|comotv|mola\s*tv|inter\s*tv|milan\s*tv|juventus|roma\s*tv|lazio|f1|formula\s*1|motogp|tennis|nba|espn|bein|tnt\s*sports?|bt\s*sport|fox\s*sports?|paramount\+?\s*sport|peacock\s*sport|movistar\s*(?:deportes|liga|campeones)|m\+\s*(?:liga|campeones|deportes)|laliga\s*tv|canal\+?\s*(?:sport|foot)|eleven|gol\s*tv|ziggo\s*sport|arena\s*sport|cosmote\s*sport|nova\s*sports?|polsat\s*sport|viaplay\s*sport|supersport|optus\s*sport|stan\s*sport|setanta|tsn\d*|sportsnet|sport\s*tv\s*\d*|combat|ufc|boxe|golf|ciclismo)\b/i;
+
+export const SPORT_PROGRAM_RE =
+  /\b(calcio|serie\s*[abc]|champions\s*league|europa\s*league|conference\s*league|coppa\s*italia|supercoppa|premier\s*league|championship|fa\s*cup|carabao\s*cup|la\s*liga|laliga|copa\s*del\s*rey|bundesliga|dfb\s*pokal|ligue\s*1|eredivisie|scottish\s*prem|premiership|liga\s*portugal|jupiler|pro\s*league|super\s*lig|mls|major\s*league\s*soccer|libertadores|sudamericana|saudi\s*pro|mondiali|europei|nations\s*league|diretta\s*gol|formula\s*1|\bf1\b|gran\s*premio|\bgp\b|qualifiche|gara\s*(?:sprint|f1|motogp)|motogp|moto\s*2|moto\s*3|superbike|tennis|atp|wta|wimbledon|roland\s*garros|us\s*open|australian\s*open|davis\s*cup|internazionali|basket|nba|wnba|eurolega|euroleague|pallacanestro|lba|volley|pallavolo|superlega|ciclismo|giro\s*d['’]?italia|tour\s*de\s*france|vuelta|rugby|sei\s*nazioni|six\s*nations|urc|boxe|pugilato|ufc|mma|golf|ryder\s*cup|sci\s*alpino|coppa\s*del\s*mondo|atletica|nuoto|olimpiadi|pallanuoto|scherma|partita|derby|semifinale|finale|quarti\s*di\s*finale|ottavi|playoff|nfl|nhl|mlb)\b/i;
+
+const NON_LIVE_OR_NON_SPORT_PROGRAM_RE =
+  /\b(replica|repliche|highlights|sintesi|differita|archivio|documentario|docufilm|telegiornale|\btg\s*[12345]?\b|meteo|oroscopo|film|fiction|soap|telenovela|quiz|show|variet[aà]|talk\s*show|striscia\s*la\s*notizia|affari\s*tuoi|l['’]eredit[aà]|uomini\s*e\s*donne|amici|grande\s*fratello|isola\s*dei\s*famosi|chi\s*l['’]ha\s*visto|le\s*iene|report|porta\s*a\s*porta|mattino|pomeriggio|piazza\s*pulita|dimarted[iì]|cartabianca|propaganda\s*live|masterchef|x\s*factor|pechino\s*express|4\s*ristoranti|cucine\s*da\s*incubo|tg\s*sport|rassegna\s*stampa|calciomercato|speciale|magazine|rubrica|studio\s*sport|sport\s*24|sky\s*sport\s*24|pre\s*partita|post\s*partita)\b/i;
+
+const DARK_MONOCHROME_CREST_RE =
+  /\b(juventus|juve|udinese|newcastle|spezia|siena|ascoli|cesena|freiburg|friburgo|st\.?\s*pauli|virtus\s*bologna|besiktas|boavista|partizan|paok|botafogo|vasco|atletico\s*mineiro|santos|corinthians|derby\s*county|fulham|swansea|notts\s*county|sturm\s*graz|lask|angiers|angers)\b/i;
 
 const FOOTBALL_RE =
   /\b(calcio|serie\s*[abc]|champions|europa\s*league|conference|coppa\s*italia|premier|championship|liga|bundesliga|ligue\s*1|eredivisie|scottish|premiership|mls|libertadores|sudamericana|saudi\s*pro|super\s*lig|gol|partita|derby|football|soccer|inter|milan|juventus|napoli|roma|dazn|como\s*tv)\b/i;
@@ -349,15 +364,55 @@ export function clearSportsCache() {
   teamCrestCache.clear();
 }
 
-// ── Pure Parser Helpers ──────────────────────────────────────────────────────
-export function isSportsChannel(item) {
+// ── Pure Parser & Strict Live Sports Filtering Helpers ───────────────────────
+export function isExcludedEntertainmentOrCinema(item) {
+  if (!item) return true;
+  const cat = String(item.category || '');
+  const title = String(item.title || '');
+  // If explicitly a sports category/channel like "Sky Sport" or "DAZN", don't reject on loose words,
+  // but ALWAYS reject Cinema, Film, Intrattenimento, Serie, Kids, Adult, Documentari, Primafila, etc.
+  if (CINEMA_ENTERTAINMENT_RE.test(cat)) {
+    return !/\b(sport|sports|calcio|dazn|eurosport)\b/i.test(cat);
+  }
+  if (CINEMA_ENTERTAINMENT_RE.test(title)) {
+    return !/\b(sport|sports|calcio|dazn|eurosport)\b/i.test(title);
+  }
+  return false;
+}
+
+export function isFreeToAirChannel(item) {
   if (!item) return false;
+  if (isExcludedEntertainmentOrCinema(item)) return false;
+  return FREE_TO_AIR_CHANNEL_RE.test(`${item.category || ''} ${item.title || ''}`);
+}
+
+export function isSportsChannel(item) {
+  if (!item || !item.streamUrl) return false;
+  if (isExcludedEntertainmentOrCinema(item)) return false;
   return SPORT_CHANNEL_RE.test(`${item.category || ''} ${item.title || ''}`);
 }
 
+export function isLiveSportProgram(epgTitle = '', epgDesc = '', isSportCategoryChannel = false) {
+  const title = String(epgTitle || '').trim();
+  if (!title) return false;
+  const combined = `${title} ${epgDesc || ''}`.trim();
+  if (CINEMA_ENTERTAINMENT_RE.test(title)) return false;
+  if (NON_LIVE_OR_NON_SPORT_PROGRAM_RE.test(title)) return false;
+
+  const hasMatchup = Boolean(parseMatchTeamsOnly(title));
+  const hasSportKeyword = SPORT_PROGRAM_RE.test(combined);
+  if (hasMatchup) return true;
+  if (isSportCategoryChannel) {
+    return hasSportKeyword || /\b(diretta|live)\b/i.test(title);
+  }
+  // Free-to-air / generalist channel: require clear sporting event signal (matchup or strong sport keyword)
+  return hasSportKeyword;
+}
+
 export function detectSportDiscipline(item, programTitle = '') {
+  if (isExcludedEntertainmentOrCinema(item)) return null;
   const combined = `${item?.category || ''} ${item?.title || ''} ${programTitle || ''}`;
-  if (!SPORT_CHANNEL_RE.test(combined) && !programTitle) return null;
+  if (!SPORT_CHANNEL_RE.test(combined) && !SPORT_PROGRAM_RE.test(programTitle || '')) return null;
   if (FOOTBALL_RE.test(combined)) return 'Calcio';
   if (MOTORSPORT_RE.test(combined)) return 'Motori';
   if (TENNIS_RE.test(combined)) return 'Tennis';
@@ -387,6 +442,58 @@ export function detectCompetition(text = '') {
     if (COMPETITION_RULES[i][0].test(text)) return COMPETITION_RULES[i][1];
   }
   return '';
+}
+
+function cleanMatchTeamToken(raw) {
+  return String(raw || '')
+    .replace(/^\s*(?:diretta|live|calcio|serie\s*[abc]|champions\s*league|europa\s*league|conference\s*league|premier\s*league|la\s*liga|laliga|bundesliga|ligue\s*1|coppa\s*italia|nba|eurolega|euroleague|basket|volley|rugby|dazn\s*\d*|sky\s*sport(?:\s*\w+)?)\s*[:\-|–—]?\s*/i, '')
+    .replace(/\s*\((?:diretta|live|hd|4k|fhd|uhd|it|ita|eng|es|fr|de)\)\s*/gi, ' ')
+    .replace(/\s*\b(?:diretta|live|hd|4k|fhd|uhd)\b\s*$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function parseMatchTeamsOnly(rawText = '') {
+  const stripped = String(rawText || '')
+    .replace(/^[^:\n]{2,40}:\s*/i, (prefix) => {
+      // Strip leading competition/broadcaster prefix like "Serie A: Inter - Milan"
+      return /(?:serie|champions|europa|conference|coppa|premier|liga|bundesliga|ligue|nba|eurolega|volley|rugby|calcio|basket|diretta|live|dazn|sky)/i.test(prefix)
+        ? ''
+        : prefix;
+    })
+    .replace(/\[[^\]]*\]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!stripped) return null;
+
+  const sepMatch = stripped.match(/^([A-Za-zÀ-ÿ0-9.'&\s]{2,32}?)\s+(?:vs\.?|v\.?|–|—|-)\s+([A-Za-zÀ-ÿ0-9.'&\s]{2,32}?)(?:\s*[\(\[|·•,].*)?$/i);
+  if (!sepMatch) return null;
+  const home = cleanMatchTeamToken(sepMatch[1]);
+  const away = cleanMatchTeamToken(sepMatch[2]);
+  if (home.length < 2 || away.length < 2) return null;
+  if (/^(diretta|live|studio|pre|post|speciale|rubrica|canale|sport|calcio|tg)$/i.test(home)) return null;
+  if (/^(diretta|live|studio|pre|post|speciale|rubrica|canale|sport|calcio|tg)$/i.test(away)) return null;
+  if (home.toLowerCase() === away.toLowerCase()) return null;
+  return { homeTeam: home, awayTeam: away };
+}
+
+export function parseSportMatchFromText(programTitle = '', channelName = '', categoryName = '') {
+  const teams = parseMatchTeamsOnly(programTitle) || parseMatchTeamsOnly(channelName);
+  if (!teams) return null;
+  const combined = `${programTitle} ${channelName} ${categoryName}`;
+  const broadcaster = detectBroadcaster(channelName, categoryName, programTitle);
+  const competitionLabel = detectCompetition(combined);
+  const stageStyle =
+    broadcaster === 'SKY' || broadcaster === 'PRIME_VIDEO' || broadcaster === 'APPLE_TV_MLS' || broadcaster === 'ESPN'
+      ? 'network'
+      : 'split';
+  return {
+    homeTeam: teams.homeTeam,
+    awayTeam: teams.awayTeam,
+    broadcaster,
+    competitionLabel,
+    stageStyle,
+  };
 }
 
 /**
@@ -477,6 +584,22 @@ function hexToRgb(hex) {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
+export function hexLuminance(hex) {
+  const [r, g, b] = hexToRgb(hex).map((v) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+export function isDarkHexColor(hex) {
+  return hexLuminance(hex) < 0.28;
+}
+
+export function isKnownDarkCrestTeam(teamName = '') {
+  return DARK_MONOCHROME_CREST_RE.test(normalizeTeamKey(teamName));
+}
+
 function colorDistance(hexA, hexB) {
   const [r1, g1, b1] = hexToRgb(hexA);
   const [r2, g2, b2] = hexToRgb(hexB);
@@ -510,38 +633,66 @@ export function currentSportSeasonLabel() {
   return `${start}-${start + 1}`;
 }
 
+function extractSignificantTeamTokens(teamName) {
+  const stop = new Set([
+    'club', 'city', 'united', 'real', 'sport', 'calcio', 'athletic', 'atletico',
+    'fc', 'ac', 'as', 'ss', 'ssc', 'sc', 'us', 'cf', 'cd', 'rb', 'afc', 'de', 'la', 'el', 'the',
+  ]);
+  const tokens = normalizeTeamKey(teamName)
+    .split(' ')
+    .filter((w) => w.length >= 3 && !stop.has(w));
+  return tokens.length > 0 ? tokens : normalizeTeamKey(teamName).split(' ').filter((w) => w.length >= 3);
+}
+
 /**
- * Try to match a live sports event (e.g., Inter vs Milan, Serie A) to a playable IPTV sport channel.
+ * Match a live sports event strictly against playable playlist channels using REAL EPG data first.
+ * - Rejects channels without a valid streamUrl (no dead links)
+ * - Rejects cinema / entertainment channels
+ * - Requires either an EPG match (both teams in current LIVE EPG program, or team+competition in LIVE EPG)
+ *   OR an explicit channel-name match (e.g. "DAZN 1: Inter - Milan")
  */
-export function matchEventToChannel(event, sportChannels) {
-  if (!event || !Array.isArray(sportChannels) || sportChannels.length === 0) return null;
-  const homeTokens = normalizeTeamKey(event.homeTeam)
-    .split(' ')
-    .filter((w) => w.length >= 4 && !['club', 'city', 'united', 'real', 'sport', 'calcio', 'athletic'].includes(w));
-  const awayTokens = normalizeTeamKey(event.awayTeam)
-    .split(' ')
-    .filter((w) => w.length >= 4 && !['club', 'city', 'united', 'real', 'sport', 'calcio', 'athletic'].includes(w));
+export function matchEventToChannel(event, candidateChannels, epgMap = null) {
+  if (!event || !Array.isArray(candidateChannels) || candidateChannels.length === 0) return null;
+  const homeTokens = extractSignificantTeamTokens(event.homeTeam);
+  const awayTokens = extractSignificantTeamTokens(event.awayTeam);
+  if (homeTokens.length === 0 && awayTokens.length === 0) return null;
   const leagueNorm = normalizeTeamKey(event.leagueName || event.competitionLabel || '');
 
   let bestChannel = null;
   let bestScore = 0;
 
-  for (let i = 0; i < sportChannels.length; i++) {
-    const ch = sportChannels[i];
-    const hay = normalizeTeamKey(`${ch.title} ${ch.category}`);
+  for (let i = 0; i < candidateChannels.length; i++) {
+    const ch = candidateChannels[i];
+    if (!ch || !ch.streamUrl || isExcludedEntertainmentOrCinema(ch)) continue;
+
+    const epg = epgMap ? epgMap.get(ch.id) : null;
+    const hasLiveEpg = Boolean(epg && epg.nowTitle && epg.isLive !== false);
+    const epgHay = hasLiveEpg ? normalizeTeamKey(`${epg.nowTitle} ${epg.description || ''}`) : '';
+    const chHay = normalizeTeamKey(`${ch.title} ${ch.category}`);
     let score = 0;
 
-    const homeHit = homeTokens.some((t) => hay.includes(t));
-    const awayHit = awayTokens.some((t) => hay.includes(t));
-    if (homeHit && awayHit) score += 120;
-    else if (homeHit || awayHit) score += 55;
+    // 1) Primary: Real EPG program currently airing on this exact channel
+    if (hasLiveEpg && epgHay) {
+      const epgHome = homeTokens.some((t) => epgHay.includes(t));
+      const epgAway = awayTokens.some((t) => epgHay.includes(t));
+      if (epgHome && epgAway) {
+        score += 240;
+      } else if ((epgHome || epgAway) && leagueNorm && epgHay.includes(leagueNorm)) {
+        score += 130;
+      } else if (epgHome || epgAway) {
+        // Confirm it's genuinely a sport broadcast on this channel
+        if (isLiveSportProgram(epg.nowTitle, epg.description, isSportsChannel(ch))) {
+          score += 95;
+        }
+      }
+    }
 
-    if (leagueNorm && hay.includes(leagueNorm)) score += 30;
-    else if (leagueNorm.includes('serie a') && /dazn|sky\s*sport\s*(?:calcio|uno|251)/.test(hay)) score += 18;
-    else if (leagueNorm.includes('champions') && /sky\s*sport|prime\s*video|champions/.test(hay)) score += 20;
-    else if (leagueNorm.includes('premier') && /sky\s*sport|premier/.test(hay)) score += 18;
-    else if (leagueNorm.includes('nba') && /sky\s*sport\s*nba|\bnba\b/.test(hay)) score += 24;
-    else if (leagueNorm.includes('euroleague') && /sky\s*sport|dazn|basket/.test(hay)) score += 16;
+    // 2) Secondary: Explicit match embedded directly in the channel title (e.g., "DAZN: Juventus - Inter")
+    const chHome = homeTokens.some((t) => chHay.includes(t));
+    const chAway = awayTokens.some((t) => chHay.includes(t));
+    if (chHome && chAway && isSportsChannel(ch)) {
+      score += 180;
+    }
 
     if (score > bestScore) {
       bestScore = score;
@@ -549,7 +700,27 @@ export function matchEventToChannel(event, sportChannels) {
     }
   }
 
-  return bestScore >= 16 ? bestChannel : null;
+  return bestScore >= 95 ? bestChannel : null;
+}
+
+/**
+ * Find a matching live API-Sports/ESPN fixture for an EPG live match (to enrich crests, league badge & score).
+ */
+export function findMatchingApiSportsEvent(homeTeam, awayTeam, apiEvents = []) {
+  if (!homeTeam || !awayTeam || !Array.isArray(apiEvents) || apiEvents.length === 0) return null;
+  const hTokens = extractSignificantTeamTokens(homeTeam);
+  const aTokens = extractSignificantTeamTokens(awayTeam);
+  if (hTokens.length === 0 || aTokens.length === 0) return null;
+
+  for (let i = 0; i < apiEvents.length; i++) {
+    const ev = apiEvents[i];
+    const eh = normalizeTeamKey(ev.homeTeam);
+    const ea = normalizeTeamKey(ev.awayTeam);
+    const directHit = hTokens.some((t) => eh.includes(t)) && aTokens.some((t) => ea.includes(t));
+    const swappedHit = hTokens.some((t) => ea.includes(t)) && aTokens.some((t) => eh.includes(t));
+    if (directHit || swappedHit) return ev;
+  }
+  return null;
 }
 
 // ── API-Sports Fetch Helpers ─────────────────────────────────────────────────
@@ -885,11 +1056,11 @@ export async function fetchLiveSportEvents({ forceRefresh = false } = {}) {
         }
       }
 
-      events = Array.from(byId.values())
-        .sort((a, b) => b.priority - a.priority)
-        .slice(0, 20);
+      const allFetched = Array.from(byId.values()).sort((a, b) => b.priority - a.priority);
+      indexTeamCrestsFromEvents(allFetched);
+      events = allFetched.filter((e) => e.isLive).slice(0, 24);
 
-      if (events.length > 0) {
+      if (allFetched.length > 0) {
         source = 'api-sports';
       }
     } catch (e) {
@@ -897,18 +1068,23 @@ export async function fetchLiveSportEvents({ forceRefresh = false } = {}) {
     }
   }
 
-  // Fallback to ESPN public live scoreboard if API-Sports key is missing or returned 0 events
+  // Fallback to ESPN public scoreboard if API-Sports key is missing or returned 0 events
+  let catalogEvents = events;
   if (events.length === 0) {
     const fallbackEvents = await fetchEspnPublicLiveFallback();
-    if (fallbackEvents.length > 0) {
-      events = fallbackEvents;
+    indexTeamCrestsFromEvents(fallbackEvents);
+    catalogEvents = fallbackEvents;
+    const liveOnlyFallback = fallbackEvents.filter((e) => e.isLive);
+    if (liveOnlyFallback.length > 0) {
+      events = liveOnlyFallback;
       source = 'espn-fallback';
     }
   }
 
-  const liveCount = events.filter((e) => e.isLive).length;
+  const liveCount = events.length;
   const result = {
     events,
+    catalogEvents,
     liveCount,
     source,
     hasApiSportsKey: Boolean(apiKey),
@@ -917,4 +1093,32 @@ export async function fetchLiveSportEvents({ forceRefresh = false } = {}) {
 
   liveEventsCache = { keyHash, timestamp: now, result };
   return result;
+}
+
+function indexTeamCrestsFromEvents(events = []) {
+  for (let i = 0; i < events.length; i++) {
+    const ev = events[i];
+    if (ev.homeTeam && ev.homeLogo) {
+      const k = normalizeTeamKey(ev.homeTeam);
+      if (k) teamCrestCache.set(k, ev.homeLogo);
+    }
+    if (ev.awayTeam && ev.awayLogo) {
+      const k = normalizeTeamKey(ev.awayTeam);
+      if (k) teamCrestCache.set(k, ev.awayLogo);
+    }
+  }
+}
+
+export function lookupCachedTeamCrest(teamName = '') {
+  const norm = normalizeTeamKey(teamName);
+  if (!norm) return '';
+  if (teamCrestCache.has(norm)) return teamCrestCache.get(norm) || '';
+  const stripped = norm.replace(/^(fc|ac|as|ss|ssc|sc|us|cf|cd|rb|afc|fk|sk)\s+/i, '').replace(/\s+(fc|sc|cf|afc|calcio)$/i, '').trim();
+  if (stripped && teamCrestCache.has(stripped)) return teamCrestCache.get(stripped) || '';
+  for (const [key, url] of teamCrestCache.entries()) {
+    if (stripped.length >= 4 && (key.includes(stripped) || stripped.includes(key))) {
+      return url;
+    }
+  }
+  return '';
 }
