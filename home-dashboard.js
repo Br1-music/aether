@@ -427,11 +427,11 @@ export function buildHomeDashboardState({
       const timeDisplay = epg.timeStart || (epg.timeRange ? epg.timeRange.split('-')[0].trim() : '') || '';
 
       if (parsed) {
-        const apiMatch = findMatchingApiSportsEvent(parsed.homeTeam, parsed.awayTeam, apiCatalogEvents);
+        const apiMatch = findMatchingApiSportsEvent(parsed.homeTeam, parsed.awayTeam, apiCatalogEvents, parsed.sportSlug);
         const sportSlug = (apiMatch && apiMatch.sportSlug) || parsed.sportSlug || detectSportSlug(`${epg.nowTitle} ${ch.title} ${ch.category}`);
         const compLabel = (apiMatch && apiMatch.competitionLabel) || parsed.competitionLabel || '';
         const compBadges = instantCompetitionBadges(compLabel, parsed.broadcaster, sportSlug);
-        const leagueLogo = (apiMatch && apiMatch.leagueLogo) || compBadges.light || '';
+        const leagueLogo = (apiMatch && apiMatch.leagueLogo) || compBadges.dark || compBadges.light || '';
 
         usedChannelIds.add(ch.id);
         if (sky25x) usedSky25xNumbers.add(sky25x.channelNumber);
@@ -456,11 +456,14 @@ export function buildHomeDashboardState({
           matchedChannel: ch,
         });
       } else {
-        // Non-team live sporting event (e.g., F1 GP, MotoGP, Tennis ATP, Golf, Volley, Basket, Giro d'Italia) verified LIVE in EPG
+        // Non-team live sporting event verified LIVE in EPG.
+        // Detect sport & competition from epg.nowTitle FIRST (NEVER from channel promo epg.description!).
         const broadcaster = detectBroadcaster(ch.title, ch.category, epg.nowTitle);
-        const contextText = `${epg.nowTitle} ${epg.description || ''} ${ch.title} ${ch.category}`;
-        const sportSlug = detectSportSlug(contextText);
-        const competition = detectCompetition(contextText);
+        const titleOnly = String(epg.nowTitle || '').trim();
+        const titleAndCh = `${titleOnly} ${ch.title}`;
+        let sportSlug = detectSportSlug(titleOnly);
+        if (sportSlug === 'other') sportSlug = detectSportSlug(titleAndCh);
+        const competition = detectCompetition(titleOnly, sportSlug) || detectCompetition(titleAndCh, sportSlug);
         const compBadges = instantCompetitionBadges(competition, broadcaster, sportSlug);
 
         usedChannelIds.add(ch.id);
@@ -539,8 +542,12 @@ export function buildHomeDashboardState({
     const num = parsed25x.channelNumber;
     if (usedSky25xNumbers.has(num) || usedChannelIds.has(ch.id)) continue;
     const epg = epgMap ? epgMap.get(ch.id) : null;
-    const hasProgramming = Boolean(epg && epg.isLive !== false && !isNoProgrammingEpgTitle(epg.nowTitle, ch.title));
-    if (hasProgramming) continue;
+    const hasActiveProgram = Boolean(
+      epg &&
+      epg.isLive !== false &&
+      isLiveSportProgram(epg.nowTitle, '', true, ch.title)
+    );
+    if (hasActiveProgram) continue;
     const prev = sky25xBestByNumber.get(num);
     if (!prev || qualityRank(ch.title) > qualityRank(prev.title)) {
       sky25xBestByNumber.set(num, ch);
@@ -713,6 +720,61 @@ export function createSkySportWordmarkSvg({ isWatermark = false, compact = false
 
   svg.append(skyText, sportText, accentBar);
   return svg;
+}
+
+/**
+ * Universal transparent dark-logo contrast helper (used across Home, Live TV, EPG, and Sport cards).
+ * Inspects opaque pixel luminance on an offscreen canvas so dark monochrome logos on dark backgrounds
+ * automatically invert to crisp white or lift brightness — eliminating the need for any white box.
+ */
+export function applyDarkLogoContrast(img, label = '', bgHex = '#0B1633') {
+  if (!img || !isDarkHexColor(bgHex)) return;
+  if (label && isKnownDarkCrestTeam(label)) {
+    img.classList.add('crest-invert-white');
+    return;
+  }
+  const url = img.src;
+  if (!url || !/^https?:\/\//i.test(url)) return;
+
+  const probe = new Image();
+  probe.crossOrigin = 'anonymous';
+  probe.referrerPolicy = 'no-referrer';
+  probe.onload = () => {
+    try {
+      const size = 24;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx) return;
+      ctx.drawImage(probe, 0, 0, size, size);
+      const { data } = ctx.getImageData(0, 0, size, size);
+      let lumSum = 0;
+      let satSum = 0;
+      let count = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        const a = data[i + 3];
+        if (a < 90) continue;
+        const r = data[i] / 255;
+        const g = data[i + 1] / 255;
+        const b = data[i + 2] / 255;
+        lumSum += 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        const maxC = Math.max(r, g, b);
+        const minC = Math.min(r, g, b);
+        satSum += maxC > 0 ? (maxC - minC) / maxC : 0;
+        count++;
+      }
+      if (count < 8) return;
+      const avgLum = lumSum / count;
+      const avgSat = satSum / count;
+      if (avgLum < 0.24) {
+        img.classList.add(avgSat < 0.24 ? 'crest-invert-white' : 'crest-lift-contrast');
+      }
+    } catch {
+      // Cross-origin tainted canvas: keep crisp transparent rendering
+    }
+  };
+  probe.src = url;
 }
 
 // ── Home Dashboard Controller ───────────────────────────────────────────────
@@ -1023,13 +1085,14 @@ export class HomeDashboardController {
       favBtn.classList.add('stage-fav-btn');
       stage.appendChild(favBtn);
 
-      // Centered frosted-white channel logo plate (exact Android Royal-Indigo plate)
+      // Frameless transparent channel logo directly on stage background (auto dark-logo contrast)
       const plate = document.createElement('div');
       plate.className = 'live-logo-plate';
       if (ch.logo && !this.failedUrls.has(ch.logo)) {
         const img = this._createImg(ch.logo, ch.title, 'live-logo-img', () => {
           plate.replaceChildren(this._buildPlateFallback(ch.title));
         });
+        applyDarkLogoContrast(img, ch.title, '#241F68');
         plate.appendChild(img);
       } else {
         plate.appendChild(this._buildPlateFallback(ch.title));
@@ -1228,6 +1291,7 @@ export class HomeDashboardController {
         const plate = document.createElement('div');
         plate.className = 'hero-live-plate';
         const logoImg = this._createImg(slide.logoUrl, slide.subtitle, '', () => plate.remove());
+        applyDarkLogoContrast(logoImg, slide.subtitle, '#14113A');
         plate.appendChild(logoImg);
         card.appendChild(plate);
       }
@@ -1572,7 +1636,7 @@ export class HomeDashboardController {
     stage.className = ev.stageStyle === 'network' ? 'sport-stage sport-network-stage' : 'sport-stage sport-split-stage';
 
     const compBadges = instantCompetitionBadges(ev.competitionLabel || ev.leagueName, ev.broadcasterHint, ev.sportSlug);
-    const leagueLogoUrl = ev.leagueLogo || compBadges.light || '';
+    const leagueLogoUrl = ev.leagueDarkLogo || compBadges.dark || ev.leagueLogo || compBadges.light || '';
 
     let homeCrestNode = null;
     let awayCrestNode = null;
@@ -1589,12 +1653,13 @@ export class HomeDashboardController {
         const lImg = this._createImg(logoUrl, label, 'sport-network-league-img', () => {
           lPlate.textContent = (label || '').slice(0, 14);
         });
+        applyDarkLogoContrast(lImg, label, '#0B1633');
         lPlate.appendChild(lImg);
         slot.appendChild(lPlate);
-      } else {
+      } else if (label) {
         const lText = document.createElement('div');
         lText.className = 'sport-league-text-pill';
-        lText.textContent = label || '';
+        lText.textContent = label;
         slot.appendChild(lText);
       }
     };
@@ -1602,11 +1667,15 @@ export class HomeDashboardController {
     const renderCenterCompetitionTile = (tile, logoUrl, label) => {
       tile.replaceChildren();
       if (logoUrl && !this.failedUrls.has(logoUrl)) {
+        tile.classList.remove('is-vs-fallback');
         const lImg = this._createImg(logoUrl, label, 'sport-center-tile-img', () => {
+          tile.classList.add('is-vs-fallback');
           tile.textContent = 'VS';
         });
+        applyDarkLogoContrast(lImg, label, '#090814');
         tile.appendChild(lImg);
       } else {
+        tile.classList.add('is-vs-fallback');
         tile.textContent = 'VS';
       }
     };
@@ -1745,9 +1814,7 @@ export class HomeDashboardController {
           ev.awayLogo = art.awayLogo;
           this._populateClubCrest(awayCrestNode, ev.awayTeam, art.awayLogo, awayBgHex);
         }
-        const resolvedLeague = ev.stageStyle === 'network'
-          ? (art.leagueDarkLogo || art.leagueLogo)
-          : (art.leagueLogo || art.leagueDarkLogo);
+        const resolvedLeague = art.leagueDarkLogo || art.leagueLogo || '';
         if (art.leagueName && (!ev.competitionLabel || ev.leagueName === ev.matchedChannel.title)) {
           ev.leagueName = art.leagueName;
           ev.competitionLabel = art.leagueName;
@@ -1820,6 +1887,7 @@ export class HomeDashboardController {
         const cImg = this._createImg(logoUrl, ev.leagueName || ev.title, 'sport-network-league-img', () => {
           compPlate.replaceWith(this._buildSportEventTypoBadge(ev.competitionLabel || ev.title));
         });
+        applyDarkLogoContrast(cImg, ev.leagueName || ev.title, '#0B1633');
         compPlate.appendChild(cImg);
         center.appendChild(compPlate);
       } else {
@@ -1890,53 +1958,7 @@ export class HomeDashboardController {
    * a CORS-safe offscreen canvas so dark logos are inverted to crisp white or lifted for visibility.
    */
   _applyAutoDarkCrestContrast(img, teamName, bgHex) {
-    if (!isDarkHexColor(bgHex)) return;
-    if (isKnownDarkCrestTeam(teamName)) {
-      img.classList.add('crest-invert-white');
-      return;
-    }
-    const url = img.src;
-    if (!url || !/^https?:\/\//i.test(url)) return;
-
-    const probe = new Image();
-    probe.crossOrigin = 'anonymous';
-    probe.referrerPolicy = 'no-referrer';
-    probe.onload = () => {
-      try {
-        const size = 24;
-        const canvas = document.createElement('canvas');
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        if (!ctx) return;
-        ctx.drawImage(probe, 0, 0, size, size);
-        const { data } = ctx.getImageData(0, 0, size, size);
-        let lumSum = 0;
-        let satSum = 0;
-        let count = 0;
-        for (let i = 0; i < data.length; i += 4) {
-          const a = data[i + 3];
-          if (a < 90) continue;
-          const r = data[i] / 255;
-          const g = data[i + 1] / 255;
-          const b = data[i + 2] / 255;
-          lumSum += 0.2126 * r + 0.7152 * g + 0.0722 * b;
-          const maxC = Math.max(r, g, b);
-          const minC = Math.min(r, g, b);
-          satSum += maxC > 0 ? (maxC - minC) / maxC : 0;
-          count++;
-        }
-        if (count < 8) return;
-        const avgLum = lumSum / count;
-        const avgSat = satSum / count;
-        if (avgLum < 0.24) {
-          img.classList.add(avgSat < 0.24 ? 'crest-invert-white' : 'crest-lift-contrast');
-        }
-      } catch {
-        // Cross-origin tainted canvas: keep graceful fallback
-      }
-    };
-    probe.src = url;
+    applyDarkLogoContrast(img, teamName, bgHex);
   }
 
   _populateClubCrest(wrap, teamName, logoUrl, bgHex = '#0B1633') {

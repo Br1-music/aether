@@ -18,7 +18,11 @@ import {
 import { parseM3uInBackground, normalizeXtreamInBackground } from './parser-client.js';
 import { VirtualGrid } from './virtual-grid.js';
 import { AetherVideoPlayer } from './player.js';
-import { HomeDashboardController, createSkySportWordmarkSvg } from './home-dashboard.js';
+import {
+  HomeDashboardController,
+  createSkySportWordmarkSvg,
+  applyDarkLogoContrast,
+} from './home-dashboard.js';
 import { CinematicCatalogController } from './cinematic-catalog.js';
 import {
   clearSportsCache,
@@ -1256,6 +1260,7 @@ function buildChannelCard(item, list, index) {
     );
   } else if (item.logo && !failedImageUrls.has(item.logo)) {
     const img = buildLazyImage(item.logo, item.title, () => attachLogoFallback(logoBox, 'live', item.title));
+    applyDarkLogoContrast(img, item.title, '#121032');
     logoBox.appendChild(img);
   } else {
     attachLogoFallback(logoBox, 'live', item.title);

@@ -465,13 +465,13 @@ a {
   width: 60px;
   height: 60px;
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.94);
+  background: transparent;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
   overflow: hidden;
-  padding: 6px;
+  padding: 2px;
 }
 
 .channel-logo-box.fallback {
@@ -504,6 +504,8 @@ a {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.48));
+  transition: filter 0.18s ease;
 }
 
 .svg-fallback-icon {
@@ -1340,28 +1342,29 @@ a {
 }
 
 .live-logo-plate {
-  width: 112px;
-  height: 60px;
+  width: 120px;
+  height: 64px;
   border-radius: 12px;
-  background: #EFF2FC;
+  background: transparent;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 7px 10px;
-  box-shadow: 0 8px 20px rgba(8, 6, 28, 0.35);
+  padding: 2px;
 }
 
 .live-logo-img {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.52));
+  transition: filter 0.18s ease;
 }
 
 .live-plate-fallback {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: #241F68;
+  color: #FFFFFF;
   font-family: 'Archivo', sans-serif;
   font-size: 13px;
   font-weight: 600;
@@ -1482,21 +1485,22 @@ a {
   top: 18px;
   right: 18px;
   z-index: 3;
-  width: 112px;
-  height: 58px;
+  width: 118px;
+  height: 62px;
   border-radius: 13px;
-  background: rgba(239, 242, 252, 0.95);
+  background: transparent;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 8px 12px;
-  box-shadow: 0 12px 26px rgba(5, 4, 18, 0.45);
+  padding: 2px;
 }
 
 .hero-live-plate img {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.58));
+  transition: filter 0.18s ease;
 }
 
 .hero-scrim {
@@ -1906,12 +1910,26 @@ a {
   transition: filter 0.18s ease;
 }
 
-/* Automatic dark-logo contrast protection (e.g. black Juventus crest on dark club/studio canvas) */
-.sport-crest-img.crest-invert-white {
-  filter: brightness(0) invert(1) drop-shadow(0 4px 12px rgba(0, 0, 0, 0.50));
+/* Automatic dark-logo contrast protection on ALL transparent logos (team crests, leagues, channels) */
+.sport-crest-img.crest-invert-white,
+.sport-center-tile-img.crest-invert-white,
+.sport-network-league-img.crest-invert-white,
+.sport-comp-corner-badge img.crest-invert-white,
+.sport-event-comp-plate img.crest-invert-white,
+.live-logo-img.crest-invert-white,
+.hero-live-plate img.crest-invert-white,
+.channel-logo-box img.crest-invert-white {
+  filter: brightness(0) invert(1) drop-shadow(0 4px 12px rgba(0, 0, 0, 0.55));
 }
 
-.sport-crest-img.crest-lift-contrast {
+.sport-crest-img.crest-lift-contrast,
+.sport-center-tile-img.crest-lift-contrast,
+.sport-network-league-img.crest-lift-contrast,
+.sport-comp-corner-badge img.crest-lift-contrast,
+.sport-event-comp-plate img.crest-lift-contrast,
+.live-logo-img.crest-lift-contrast,
+.hero-live-plate img.crest-lift-contrast,
+.channel-logo-box img.crest-lift-contrast {
   filter: brightness(1.42) contrast(1.12) drop-shadow(0 0 8px rgba(255, 255, 255, 0.45));
 }
 
@@ -1936,25 +1954,37 @@ a {
   left: 50%;
   transform: translate(-50%, -50%);
   z-index: 3;
-  width: 40px;
-  height: 40px;
-  border-radius: 11px;
-  background: rgba(246, 248, 255, 0.96);
-  color: #0E0B28;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: transparent;
+  color: #FFFFFF;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 5px;
+  padding: 0;
   font-family: 'Archivo', sans-serif;
   font-size: 11px;
   font-weight: 600;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+  box-shadow: none;
+}
+
+.sport-center-tile.is-vs-fallback {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  background: rgba(10, 8, 30, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: #FFFFFF;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.42);
 }
 
 .sport-center-tile-img {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
+  filter: drop-shadow(0 5px 12px rgba(0, 0, 0, 0.65));
+  transition: filter 0.18s ease;
 }
 
 /* Network Broadcast Studio Stage (Sky / Prime Video / ESPN / Apple TV+) */
@@ -2004,16 +2034,16 @@ a {
 }
 
 .sport-network-league-plate {
-  width: 60px;
-  height: 50px;
+  width: 68px;
+  height: 54px;
   border-radius: 10px;
-  background: rgba(246, 248, 255, 0.94);
+  background: transparent;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 5px;
-  color: #0E0B28;
-  font-size: 9px;
+  padding: 0;
+  color: #FFFFFF;
+  font-size: 10px;
   font-weight: 700;
   text-align: center;
 }
@@ -2022,6 +2052,8 @@ a {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
+  filter: drop-shadow(0 5px 12px rgba(0, 0, 0, 0.62));
+  transition: filter 0.18s ease;
 }
 
 .sport-league-text-pill {
@@ -2056,28 +2088,31 @@ a {
   right: 10px;
   bottom: 10px;
   z-index: 3;
-  width: 34px;
-  height: 34px;
+  width: 38px;
+  height: 38px;
   border-radius: 9px;
-  background: rgba(246, 248, 255, 0.95);
-  padding: 4px;
+  background: transparent;
+  padding: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.42);
+  box-shadow: none;
 }
 
 .sport-comp-corner-badge img {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.60));
+  transition: filter 0.18s ease;
 }
 
 .sport-event-comp-plate {
-  width: 84px;
-  height: 64px;
+  width: 96px;
+  height: 70px;
   border-radius: 14px;
-  padding: 8px;
+  background: transparent;
+  padding: 0;
 }
 
 .sport-event-typo-badge {
