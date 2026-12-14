@@ -6,10 +6,13 @@
 
 import {
   NETWORK_THEMES,
+  parseSkySport25xChannel,
+  isNoProgrammingEpgTitle,
   isExcludedEntertainmentOrCinema,
   isFreeToAirChannel,
   isSportsChannel,
   isLiveSportProgram,
+  detectSportSlug,
   detectBroadcaster,
   detectCompetition,
   parseSportMatchFromText,
@@ -22,6 +25,7 @@ import {
   matchEventToChannel,
   findMatchingApiSportsEvent,
   lookupCachedTeamCrest,
+  resolveSportCardArtwork,
 } from './sports-api.js';
 import {
   getCachedTmdbForItem,
@@ -283,8 +287,9 @@ function buildSmartTips({ continueWatching, sportEvents, liveNow, movies, series
     });
   }
 
-  if (sportEvents.length > 0) {
-    const topSport = sportEvents[0];
+  const firstActiveSport = sportEvents.find((ev) => ev && ev.kind !== 'sky_standby');
+  if (firstActiveSport) {
+    const topSport = firstActiveSport;
     const sportTitle = topSport.homeTeam && topSport.awayTeam
       ? `${topSport.homeTeam} vs ${topSport.awayTeam}`
       : topSport.title || 'Evento sportivo in diretta';
@@ -402,6 +407,7 @@ export function buildHomeDashboardState({
 
   const liveSportCards = [];
   const usedChannelIds = new Set();
+  const usedSky25xNumbers = new Set();
 
   // Pass 1: Real EPG live sport events airing right now on Sports categories OR Free-to-Air TV
   if (epgMap && epgMap.size > 0) {
@@ -412,29 +418,36 @@ export function buildHomeDashboardState({
       if (!epg || !epg.nowTitle || epg.isLive === false) continue;
 
       const isSportCat = isSportsChannel(ch);
-      if (!isLiveSportProgram(epg.nowTitle, epg.description, isSportCat)) continue;
+      if (!isLiveSportProgram(epg.nowTitle, epg.description, isSportCat, ch.title)) continue;
+
+      const sky25x = parseSkySport25xChannel(ch);
+      if (sky25x && usedSky25xNumbers.has(sky25x.channelNumber)) continue;
 
       const parsed = parseSportMatchFromText(epg.nowTitle, ch.title, ch.category);
       const timeDisplay = epg.timeStart || (epg.timeRange ? epg.timeRange.split('-')[0].trim() : '') || '';
 
       if (parsed) {
         const apiMatch = findMatchingApiSportsEvent(parsed.homeTeam, parsed.awayTeam, apiCatalogEvents);
+        const sportSlug = (apiMatch && apiMatch.sportSlug) || parsed.sportSlug || detectSportSlug(`${epg.nowTitle} ${ch.title} ${ch.category}`);
         const compLabel = (apiMatch && apiMatch.competitionLabel) || parsed.competitionLabel || '';
-        const compBadges = instantCompetitionBadges(compLabel, parsed.broadcaster);
+        const compBadges = instantCompetitionBadges(compLabel, parsed.broadcaster, sportSlug);
         const leagueLogo = (apiMatch && apiMatch.leagueLogo) || compBadges.light || '';
 
         usedChannelIds.add(ch.id);
+        if (sky25x) usedSky25xNumbers.add(sky25x.channelNumber);
         liveSportCards.push({
           id: `epg_live_${ch.id}`,
           kind: 'match',
           isLive: true,
+          sportSlug,
           homeTeam: (apiMatch && apiMatch.homeTeam) || parsed.homeTeam,
           awayTeam: (apiMatch && apiMatch.awayTeam) || parsed.awayTeam,
-          homeLogo: (apiMatch && apiMatch.homeLogo) || lookupCachedTeamCrest(parsed.homeTeam) || '',
-          awayLogo: (apiMatch && apiMatch.awayLogo) || lookupCachedTeamCrest(parsed.awayTeam) || '',
+          homeLogo: (apiMatch && apiMatch.homeLogo) || lookupCachedTeamCrest(parsed.homeTeam, sportSlug) || '',
+          awayLogo: (apiMatch && apiMatch.awayLogo) || lookupCachedTeamCrest(parsed.awayTeam, sportSlug) || '',
           leagueName: (apiMatch && apiMatch.leagueName) || compLabel || ch.title,
           competitionLabel: compLabel,
           leagueLogo,
+          leagueDarkLogo: compBadges.dark || '',
           timeDisplay: timeDisplay || (apiMatch && apiMatch.kickoffTime) || '',
           progress: typeof epg.progress === 'number' && epg.progress > 0 ? epg.progress : (apiMatch ? apiMatch.progress : 0.35),
           stageStyle: parsed.stageStyle,
@@ -443,16 +456,20 @@ export function buildHomeDashboardState({
           matchedChannel: ch,
         });
       } else {
-        // Non-team live sporting event (e.g., F1 GP, MotoGP, Tennis ATP, Giro d'Italia) verified LIVE in EPG
+        // Non-team live sporting event (e.g., F1 GP, MotoGP, Tennis ATP, Golf, Volley, Basket, Giro d'Italia) verified LIVE in EPG
         const broadcaster = detectBroadcaster(ch.title, ch.category, epg.nowTitle);
-        const competition = detectCompetition(`${epg.nowTitle} ${epg.description || ''} ${ch.title} ${ch.category}`);
-        const compBadges = instantCompetitionBadges(competition, broadcaster);
+        const contextText = `${epg.nowTitle} ${epg.description || ''} ${ch.title} ${ch.category}`;
+        const sportSlug = detectSportSlug(contextText);
+        const competition = detectCompetition(contextText);
+        const compBadges = instantCompetitionBadges(competition, broadcaster, sportSlug);
 
         usedChannelIds.add(ch.id);
+        if (sky25x) usedSky25xNumbers.add(sky25x.channelNumber);
         liveSportCards.push({
           id: `epg_event_${ch.id}`,
           kind: 'event',
           isLive: true,
+          sportSlug,
           homeTeam: '',
           awayTeam: '',
           homeLogo: '',
@@ -460,6 +477,7 @@ export function buildHomeDashboardState({
           leagueName: competition || ch.title,
           competitionLabel: competition,
           leagueLogo: compBadges.dark || compBadges.light || '',
+          leagueDarkLogo: compBadges.dark || '',
           leagueLogoIsDarkVariant: Boolean(compBadges.dark),
           timeDisplay,
           progress: typeof epg.progress === 'number' && epg.progress > 0 ? epg.progress : 0.35,
@@ -479,6 +497,9 @@ export function buildHomeDashboardState({
     const matchedChannel = matchEventToChannel(ev, candidateSportAndFtaChannels, epgMap);
     if (!matchedChannel || !matchedChannel.streamUrl || usedChannelIds.has(matchedChannel.id)) continue;
 
+    const sky25x = parseSkySport25xChannel(matchedChannel);
+    if (sky25x && usedSky25xNumbers.has(sky25x.channelNumber)) continue;
+
     const epg = epgMap ? epgMap.get(matchedChannel.id) : null;
     const timeDisplay = (epg && epg.timeStart) || ev.kickoffTime || '';
     const broadcaster = detectBroadcaster(matchedChannel.title, matchedChannel.category, epg ? epg.nowTitle : '');
@@ -490,6 +511,7 @@ export function buildHomeDashboardState({
           : ev.stageStyle || 'split';
 
     usedChannelIds.add(matchedChannel.id);
+    if (sky25x) usedSky25xNumbers.add(sky25x.channelNumber);
     liveSportCards.push({
       ...ev,
       kind: 'match',
@@ -501,6 +523,45 @@ export function buildHomeDashboardState({
     });
   }
 
+  // Pass 3: Sky Sport 251–259 channels without active programming -> frameless Sky Sport SVG + transparent watermark
+  const sky25xBestByNumber = new Map();
+  const qualityRank = (title) => {
+    const up = String(title || '').toUpperCase();
+    if (/\b4K\b|\bUHD\b/.test(up)) return 4;
+    if (/\bFHD\b|\b1080/.test(up)) return 3;
+    if (/\bHD\b|\b720/.test(up)) return 2;
+    return 1;
+  };
+  for (let i = 0; i < allSportChannels.length; i++) {
+    const ch = allSportChannels[i];
+    const parsed25x = parseSkySport25xChannel(ch);
+    if (!parsed25x) continue;
+    const num = parsed25x.channelNumber;
+    if (usedSky25xNumbers.has(num) || usedChannelIds.has(ch.id)) continue;
+    const epg = epgMap ? epgMap.get(ch.id) : null;
+    const hasProgramming = Boolean(epg && epg.isLive !== false && !isNoProgrammingEpgTitle(epg.nowTitle, ch.title));
+    if (hasProgramming) continue;
+    const prev = sky25xBestByNumber.get(num);
+    if (!prev || qualityRank(ch.title) > qualityRank(prev.title)) {
+      sky25xBestByNumber.set(num, ch);
+    }
+  }
+
+  const skyStandbyCards = Array.from(sky25xBestByNumber.entries())
+    .sort((a, b) => a[0] - b[0])
+    .map(([channelNumber, ch]) => ({
+      id: `sky_standby_${channelNumber}_${ch.id}`,
+      kind: 'sky_standby',
+      isLive: false,
+      channelNumber,
+      broadcasterHint: 'SKY',
+      timeDisplay: '',
+      title: `Sky Sport ${channelNumber}`,
+      matchedChannel: ch,
+    }));
+
+  const combinedSportCards = liveSportCards.concat(skyStandbyCards);
+
   // Favorites split by type
   const favoriteLive = live.filter((c) => favoritesSet.has(c.id));
   const favoriteMovies = movies.filter((m) => favoritesSet.has(m.id));
@@ -510,7 +571,7 @@ export function buildHomeDashboardState({
   const recommendations = buildRecommendations(movies, series, favoritesSet, continueWatching);
   const smartTips = buildSmartTips({
     continueWatching,
-    sportEvents: liveSportCards,
+    sportEvents: combinedSportCards,
     liveNow,
     movies,
     series,
@@ -521,7 +582,7 @@ export function buildHomeDashboardState({
     liveNow,
     featuredHero,
     continueWatching,
-    sportEvents: liveSportCards.slice(0, 20),
+    sportEvents: combinedSportCards.slice(0, 28),
     allSportChannels,
     primarySportCategory,
     favoriteLive,
@@ -604,6 +665,56 @@ function createSmallIconSvg(type) {
   return svg;
 }
 
+/**
+ * Frameless Sky Sport vector SVG wordmark (zero surrounding box/plate).
+ * Used both as the crisp foreground wordmark and as the transparent background watermark
+ * on Sky Sport 251–259 channels when no programming is scheduled.
+ */
+export function createSkySportWordmarkSvg({ isWatermark = false, compact = false } = {}) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 280 68');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('role', isWatermark ? 'presentation' : 'img');
+  if (isWatermark) {
+    svg.setAttribute('aria-hidden', 'true');
+    svg.classList.add('sky-standby-watermark');
+  } else {
+    svg.setAttribute('aria-label', 'Sky Sport');
+    svg.classList.add(compact ? 'sky-standby-logo-compact' : 'sky-standby-logo');
+  }
+
+  const skyText = document.createElementNS(SVG_NS, 'text');
+  skyText.setAttribute('x', '18');
+  skyText.setAttribute('y', '48');
+  skyText.setAttribute('font-family', "'Archivo', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif");
+  skyText.setAttribute('font-size', '44');
+  skyText.setAttribute('font-weight', '800');
+  skyText.setAttribute('letter-spacing', '-2.2');
+  skyText.setAttribute('fill', isWatermark ? 'rgba(255, 255, 255, 0.95)' : '#FFFFFF');
+  skyText.textContent = 'sky';
+
+  const sportText = document.createElementNS(SVG_NS, 'text');
+  sportText.setAttribute('x', '104');
+  sportText.setAttribute('y', '48');
+  sportText.setAttribute('font-family', "'Archivo', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif");
+  sportText.setAttribute('font-size', '44');
+  sportText.setAttribute('font-weight', '700');
+  sportText.setAttribute('letter-spacing', '-1.4');
+  sportText.setAttribute('fill', isWatermark ? 'rgba(255, 255, 255, 0.72)' : '#EF1B2D');
+  sportText.textContent = 'sport';
+
+  const accentBar = document.createElementNS(SVG_NS, 'rect');
+  accentBar.setAttribute('x', '106');
+  accentBar.setAttribute('y', '54');
+  accentBar.setAttribute('width', '148');
+  accentBar.setAttribute('height', '3.2');
+  accentBar.setAttribute('rx', '1.6');
+  accentBar.setAttribute('fill', isWatermark ? 'rgba(255, 255, 255, 0.45)' : '#EF1B2D');
+
+  svg.append(skyText, sportText, accentBar);
+  return svg;
+}
+
 // ── Home Dashboard Controller ───────────────────────────────────────────────
 export class HomeDashboardController {
   constructor(container, callbacks) {
@@ -618,6 +729,7 @@ export class HomeDashboardController {
     this.failedUrls = callbacks.failedImageUrls || new Set();
     this.heroTmdbMap = new Map();
     this._heroTmdbToken = 0;
+    this._sportRenderToken = 0;
   }
 
   pauseAutoAdvance() {
@@ -670,6 +782,7 @@ export class HomeDashboardController {
   }) {
     this.pauseAutoAdvance();
     this.heroMount = null;
+    this._sportRenderToken += 1;
 
     const query = String(searchQuery || '').trim();
     if (query) {
@@ -871,60 +984,85 @@ export class HomeDashboardController {
     card.onclick = () => this.cb.onPlayItem(ch, list, idx);
 
     const epg = epgMap ? epgMap.get(ch.id) : null;
+    const sky25x = parseSkySport25xChannel(ch);
+    const isSkyStandby = Boolean(
+      sky25x && (!epg || epg.isLive === false || isNoProgrammingEpgTitle(epg.nowTitle, ch.title))
+    );
 
     const stage = document.createElement('div');
-    stage.className = 'live-stage-media';
+    stage.className = isSkyStandby ? 'live-stage-media is-sky-standby' : 'live-stage-media';
 
-    // Top-left live pill
-    const badge = document.createElement('div');
-    badge.className = 'live-stage-badge';
-    const dot = document.createElement('span');
-    dot.className = 'live-dot';
-    const label = document.createElement('span');
-    label.textContent = epg && epg.timeRange ? epg.timeRange : 'IN DIRETTA';
-    badge.append(dot, label);
-    stage.appendChild(badge);
+    if (isSkyStandby) {
+      const topLine = document.createElement('div');
+      topLine.className = 'sport-top-hairline';
+      topLine.style.background = NETWORK_THEMES.SKY.topLine;
+      stage.appendChild(topLine);
+      stage.appendChild(createSkySportWordmarkSvg({ isWatermark: true }));
 
-    // Top-right favorite star
-    const favBtn = this._buildFavStar(ch.id, favoritesSet);
-    favBtn.classList.add('stage-fav-btn');
-    stage.appendChild(favBtn);
+      const favBtn = this._buildFavStar(ch.id, favoritesSet);
+      favBtn.classList.add('stage-fav-btn');
+      stage.appendChild(favBtn);
 
-    // Centered frosted-white channel logo plate (exact Android Royal-Indigo plate)
-    const plate = document.createElement('div');
-    plate.className = 'live-logo-plate';
-    if (ch.logo && !this.failedUrls.has(ch.logo)) {
-      const img = this._createImg(ch.logo, ch.title, 'live-logo-img', () => {
-        plate.replaceChildren(this._buildPlateFallback(ch.title));
-      });
-      plate.appendChild(img);
+      const logoWrap = document.createElement('div');
+      logoWrap.className = 'sky-standby-logo-wrap';
+      logoWrap.appendChild(createSkySportWordmarkSvg({ isWatermark: false }));
+      stage.appendChild(logoWrap);
     } else {
-      plate.appendChild(this._buildPlateFallback(ch.title));
-    }
-    stage.appendChild(plate);
+      // Top-left live pill
+      const badge = document.createElement('div');
+      badge.className = 'live-stage-badge';
+      const dot = document.createElement('span');
+      dot.className = 'live-dot';
+      const label = document.createElement('span');
+      label.textContent = epg && epg.timeRange ? epg.timeRange : 'IN DIRETTA';
+      badge.append(dot, label);
+      stage.appendChild(badge);
 
-    // Bottom violet→cyan progress bar when EPG progress exists
-    if (epg && typeof epg.progress === 'number' && epg.progress > 0) {
-      const track = document.createElement('div');
-      track.className = 'stage-progress-track';
-      const fill = document.createElement('div');
-      fill.className = 'stage-progress-fill';
-      fill.style.width = `${Math.round(Math.max(4, Math.min(100, epg.progress * 100)))}%`;
-      track.appendChild(fill);
-      stage.appendChild(track);
+      // Top-right favorite star
+      const favBtn = this._buildFavStar(ch.id, favoritesSet);
+      favBtn.classList.add('stage-fav-btn');
+      stage.appendChild(favBtn);
+
+      // Centered frosted-white channel logo plate (exact Android Royal-Indigo plate)
+      const plate = document.createElement('div');
+      plate.className = 'live-logo-plate';
+      if (ch.logo && !this.failedUrls.has(ch.logo)) {
+        const img = this._createImg(ch.logo, ch.title, 'live-logo-img', () => {
+          plate.replaceChildren(this._buildPlateFallback(ch.title));
+        });
+        plate.appendChild(img);
+      } else {
+        plate.appendChild(this._buildPlateFallback(ch.title));
+      }
+      stage.appendChild(plate);
+
+      // Bottom violet→cyan progress bar when EPG progress exists
+      if (epg && typeof epg.progress === 'number' && epg.progress > 0) {
+        const track = document.createElement('div');
+        track.className = 'stage-progress-track';
+        const fill = document.createElement('div');
+        fill.className = 'stage-progress-fill';
+        fill.style.width = `${Math.round(Math.max(4, Math.min(100, epg.progress * 100)))}%`;
+        track.appendChild(fill);
+        stage.appendChild(track);
+      }
     }
 
     const body = document.createElement('div');
     body.className = 'live-stage-body';
     const title = document.createElement('div');
     title.className = 'live-stage-title';
-    title.textContent = epg && epg.nowTitle ? epg.nowTitle : ch.title;
+    title.textContent = isSkyStandby
+      ? `Sky Sport ${sky25x.channelNumber}`
+      : (epg && epg.nowTitle ? epg.nowTitle : ch.title);
 
     const sub = document.createElement('div');
     sub.className = 'live-stage-sub';
-    sub.textContent = epg && epg.nowTitle
-      ? `${ch.title}${epg.nextTitle ? ` · Poi: ${epg.nextTitle}` : ''}`
-      : ch.category || 'Live TV';
+    sub.textContent = isSkyStandby
+      ? 'Nessuna programmazione'
+      : epg && epg.nowTitle
+        ? `${ch.title}${epg.nextTitle ? ` · Poi: ${epg.nextTitle}` : ''}`
+        : ch.category || 'Live TV';
     body.append(title, sub);
 
     card.append(stage, body);
@@ -1353,14 +1491,17 @@ export class HomeDashboardController {
 
     const shelf = document.createElement('div');
     shelf.className = 'home-shelf';
+    const renderToken = this._sportRenderToken;
 
     sportEvents.forEach((ev) => {
       // Strictly guarantee zero dead links
       if (!ev || !ev.matchedChannel || !ev.matchedChannel.streamUrl) return;
-      if (ev.kind === 'event') {
-        shelf.appendChild(this._buildSportLiveEventCard(ev, allSportChannels));
+      if (ev.kind === 'sky_standby') {
+        shelf.appendChild(this._buildSkySportStandbyCard(ev, allSportChannels));
+      } else if (ev.kind === 'event') {
+        shelf.appendChild(this._buildSportLiveEventCard(ev, allSportChannels, renderToken));
       } else {
-        shelf.appendChild(this._buildSportEventMatchCard(ev, allSportChannels));
+        shelf.appendChild(this._buildSportEventMatchCard(ev, allSportChannels, renderToken));
       }
     });
 
@@ -1368,7 +1509,54 @@ export class HomeDashboardController {
     return section;
   }
 
-  _buildSportEventMatchCard(ev, allSportChannels) {
+  /**
+   * Sky Sport 251–259 standby card when no programming is airing:
+   * Frameless Sky Sport SVG wordmark centered over a transparent Sky Sport SVG watermark background.
+   */
+  _buildSkySportStandbyCard(ev, allSportChannels) {
+    const card = document.createElement('article');
+    card.className = 'sport-match-card';
+    card.onclick = () => {
+      const idx = allSportChannels.findIndex((c) => c.id === ev.matchedChannel.id);
+      this.cb.onPlayItem(
+        ev.matchedChannel,
+        idx >= 0 ? allSportChannels : [ev.matchedChannel],
+        idx >= 0 ? idx : 0
+      );
+    };
+
+    const stage = document.createElement('div');
+    stage.className = 'sport-stage sport-sky-standby-stage';
+
+    const topLine = document.createElement('div');
+    topLine.className = 'sport-top-hairline';
+    topLine.style.background = NETWORK_THEMES.SKY.topLine;
+    stage.appendChild(topLine);
+
+    // Transparent Sky Sport SVG watermark in background
+    stage.appendChild(createSkySportWordmarkSvg({ isWatermark: true }));
+
+    // Frameless Sky Sport SVG logo centered in foreground (no box/plate)
+    const logoWrap = document.createElement('div');
+    logoWrap.className = 'sky-standby-logo-wrap';
+    logoWrap.appendChild(createSkySportWordmarkSvg({ isWatermark: false }));
+    stage.appendChild(logoWrap);
+
+    const body = document.createElement('div');
+    body.className = 'sport-match-body';
+    const title = document.createElement('div');
+    title.className = 'sport-match-title';
+    title.textContent = `Sky Sport ${ev.channelNumber}`;
+    const sub = document.createElement('div');
+    sub.className = 'sport-match-sub';
+    sub.textContent = 'Nessuna programmazione';
+    body.append(title, sub);
+
+    card.append(stage, body);
+    return card;
+  }
+
+  _buildSportEventMatchCard(ev, allSportChannels, renderToken = this._sportRenderToken) {
     const card = document.createElement('article');
     card.className = 'sport-match-card';
     card.onclick = () => {
@@ -1383,8 +1571,45 @@ export class HomeDashboardController {
     const stage = document.createElement('div');
     stage.className = ev.stageStyle === 'network' ? 'sport-stage sport-network-stage' : 'sport-stage sport-split-stage';
 
-    const compBadges = instantCompetitionBadges(ev.competitionLabel || ev.leagueName, ev.broadcasterHint);
+    const compBadges = instantCompetitionBadges(ev.competitionLabel || ev.leagueName, ev.broadcasterHint, ev.sportSlug);
     const leagueLogoUrl = ev.leagueLogo || compBadges.light || '';
+
+    let homeCrestNode = null;
+    let awayCrestNode = null;
+    let homeBgHex = '#0B1633';
+    let awayBgHex = '#0B1633';
+    let centerTileRef = null;
+    let networkLeagueSlotRef = null;
+
+    const renderNetworkLeagueBadge = (slot, logoUrl, label) => {
+      slot.replaceChildren();
+      if (logoUrl && !this.failedUrls.has(logoUrl)) {
+        const lPlate = document.createElement('div');
+        lPlate.className = 'sport-network-league-plate';
+        const lImg = this._createImg(logoUrl, label, 'sport-network-league-img', () => {
+          lPlate.textContent = (label || '').slice(0, 14);
+        });
+        lPlate.appendChild(lImg);
+        slot.appendChild(lPlate);
+      } else {
+        const lText = document.createElement('div');
+        lText.className = 'sport-league-text-pill';
+        lText.textContent = label || '';
+        slot.appendChild(lText);
+      }
+    };
+
+    const renderCenterCompetitionTile = (tile, logoUrl, label) => {
+      tile.replaceChildren();
+      if (logoUrl && !this.failedUrls.has(logoUrl)) {
+        const lImg = this._createImg(logoUrl, label, 'sport-center-tile-img', () => {
+          tile.textContent = 'VS';
+        });
+        tile.appendChild(lImg);
+      } else {
+        tile.textContent = 'VS';
+      }
+    };
 
     if (ev.stageStyle === 'network') {
       const theme = NETWORK_THEMES[ev.broadcasterHint] || NETWORK_THEMES.SKY;
@@ -1408,28 +1633,17 @@ export class HomeDashboardController {
 
       const crestsCluster = document.createElement('div');
       crestsCluster.className = 'sport-network-crests';
-      crestsCluster.append(
-        this._buildClubCrestNode(ev.homeTeam, ev.homeLogo, 'md', '#0B1633'),
-        this._buildClubCrestNode(ev.awayTeam, ev.awayLogo, 'md', '#0B1633')
-      );
+      homeCrestNode = this._buildClubCrestNode(ev.homeTeam, ev.homeLogo, 'md', homeBgHex);
+      awayCrestNode = this._buildClubCrestNode(ev.awayTeam, ev.awayLogo, 'md', awayBgHex);
+      crestsCluster.append(homeCrestNode, awayCrestNode);
 
       const leagueCluster = document.createElement('div');
       leagueCluster.className = 'sport-network-league';
-      const darkOrLightLogo = compBadges.dark || leagueLogoUrl;
-      if (darkOrLightLogo && !this.failedUrls.has(darkOrLightLogo)) {
-        const lPlate = document.createElement('div');
-        lPlate.className = 'sport-network-league-plate';
-        const lImg = this._createImg(darkOrLightLogo, ev.leagueName, 'sport-network-league-img', () => {
-          lPlate.textContent = (ev.competitionLabel || ev.leagueName || '').slice(0, 14);
-        });
-        lPlate.appendChild(lImg);
-        leagueCluster.appendChild(lPlate);
-      } else {
-        const lText = document.createElement('div');
-        lText.className = 'sport-league-text-pill';
-        lText.textContent = ev.leagueName;
-        leagueCluster.appendChild(lText);
-      }
+      networkLeagueSlotRef = document.createElement('div');
+      const darkOrLightLogo = ev.leagueDarkLogo || compBadges.dark || leagueLogoUrl;
+      renderNetworkLeagueBadge(networkLeagueSlotRef, darkOrLightLogo, ev.competitionLabel || ev.leagueName);
+      leagueCluster.appendChild(networkLeagueSlotRef);
+
       const season = document.createElement('div');
       season.className = 'sport-season-label';
       season.textContent = currentSportSeasonLabel();
@@ -1440,6 +1654,8 @@ export class HomeDashboardController {
     } else {
       // Split Club-Color Stage (DAZN style: 50/50 left Home color | right Away color)
       const { homeBg, awayBg } = pickContrastingClubColors(ev.homeTeam, ev.awayTeam);
+      homeBgHex = homeBg;
+      awayBgHex = awayBg;
       const splitBg = document.createElement('div');
       splitBg.className = 'sport-split-bg';
       const leftHalf = document.createElement('div');
@@ -1457,24 +1673,16 @@ export class HomeDashboardController {
 
       const row = document.createElement('div');
       row.className = 'sport-split-crests';
-      row.append(
-        this._buildClubCrestNode(ev.homeTeam, ev.homeLogo, 'lg', homeBg),
-        this._buildClubCrestNode(ev.awayTeam, ev.awayLogo, 'lg', awayBg)
-      );
+      homeCrestNode = this._buildClubCrestNode(ev.homeTeam, ev.homeLogo, 'lg', homeBg);
+      awayCrestNode = this._buildClubCrestNode(ev.awayTeam, ev.awayLogo, 'lg', awayBg);
+      row.append(homeCrestNode, awayCrestNode);
       stage.appendChild(row);
 
       // Dead-center rounded-square competition emblem tile on the vertical seam
-      const centerTile = document.createElement('div');
-      centerTile.className = 'sport-center-tile';
-      if (leagueLogoUrl && !this.failedUrls.has(leagueLogoUrl)) {
-        const lImg = this._createImg(leagueLogoUrl, ev.leagueName, 'sport-center-tile-img', () => {
-          centerTile.textContent = 'VS';
-        });
-        centerTile.appendChild(lImg);
-      } else {
-        centerTile.textContent = 'VS';
-      }
-      stage.appendChild(centerTile);
+      centerTileRef = document.createElement('div');
+      centerTileRef.className = 'sport-center-tile';
+      renderCenterCompetitionTile(centerTileRef, leagueLogoUrl, ev.leagueName);
+      stage.appendChild(centerTileRef);
     }
 
     // ONLY the time in the top-left corner (NO sport name top-right, NO channel logo)
@@ -1516,14 +1724,55 @@ export class HomeDashboardController {
 
     body.append(matchup, meta);
     card.append(stage, body);
+
+    // On-demand async API-Sports + ESPN logo hydration for ANY missing team crest or competition badge
+    const needsHome = !ev.homeLogo || this.failedUrls.has(ev.homeLogo);
+    const needsAway = !ev.awayLogo || this.failedUrls.has(ev.awayLogo);
+    const needsLeague = !leagueLogoUrl || this.failedUrls.has(leagueLogoUrl);
+    if (needsHome || needsAway || needsLeague) {
+      resolveSportCardArtwork({
+        ...ev,
+        homeLogo: needsHome ? '' : ev.homeLogo,
+        awayLogo: needsAway ? '' : ev.awayLogo,
+        leagueLogo: needsLeague ? '' : leagueLogoUrl,
+      }).then((art) => {
+        if (!art || renderToken !== this._sportRenderToken || !card.isConnected) return;
+        if (art.homeLogo && !this.failedUrls.has(art.homeLogo) && (needsHome || art.homeLogo !== ev.homeLogo)) {
+          ev.homeLogo = art.homeLogo;
+          this._populateClubCrest(homeCrestNode, ev.homeTeam, art.homeLogo, homeBgHex);
+        }
+        if (art.awayLogo && !this.failedUrls.has(art.awayLogo) && (needsAway || art.awayLogo !== ev.awayLogo)) {
+          ev.awayLogo = art.awayLogo;
+          this._populateClubCrest(awayCrestNode, ev.awayTeam, art.awayLogo, awayBgHex);
+        }
+        const resolvedLeague = ev.stageStyle === 'network'
+          ? (art.leagueDarkLogo || art.leagueLogo)
+          : (art.leagueLogo || art.leagueDarkLogo);
+        if (art.leagueName && (!ev.competitionLabel || ev.leagueName === ev.matchedChannel.title)) {
+          ev.leagueName = art.leagueName;
+          ev.competitionLabel = art.leagueName;
+          leagueSpan.textContent = `${art.leagueName} · `;
+        }
+        if (resolvedLeague && !this.failedUrls.has(resolvedLeague) && needsLeague) {
+          ev.leagueLogo = art.leagueLogo || resolvedLeague;
+          ev.leagueDarkLogo = art.leagueDarkLogo || '';
+          if (centerTileRef) {
+            renderCenterCompetitionTile(centerTileRef, resolvedLeague, ev.leagueName);
+          } else if (networkLeagueSlotRef) {
+            renderNetworkLeagueBadge(networkLeagueSlotRef, resolvedLeague, ev.competitionLabel || ev.leagueName);
+          }
+        }
+      }).catch(() => {});
+    }
+
     return card;
   }
 
   /**
-   * Non-match live sporting event card (e.g. Formula 1, MotoGP, Tennis ATP, Cycling)
+   * Non-match live sporting event card (e.g. Formula 1, MotoGP, Tennis ATP, Golf, Volley, Basket, Cycling)
    * verified live via EPG — shows API-Sports competition emblem & ONLY top-left time (NO channel logo).
    */
-  _buildSportLiveEventCard(ev, allSportChannels) {
+  _buildSportLiveEventCard(ev, allSportChannels, renderToken = this._sportRenderToken) {
     const card = document.createElement('article');
     card.className = 'sport-match-card';
     card.onclick = () => {
@@ -1563,17 +1812,21 @@ export class HomeDashboardController {
     // Center: API-Sports competition emblem or clean event title (NEVER the channel logo)
     const center = document.createElement('div');
     center.className = 'sport-broadcaster-center';
-    if (ev.leagueLogo && !this.failedUrls.has(ev.leagueLogo)) {
-      const compPlate = document.createElement('div');
-      compPlate.className = 'sport-network-league-plate sport-event-comp-plate';
-      const cImg = this._createImg(ev.leagueLogo, ev.leagueName || ev.title, 'sport-network-league-img', () => {
-        compPlate.replaceWith(this._buildSportEventTypoBadge(ev.competitionLabel || ev.title));
-      });
-      compPlate.appendChild(cImg);
-      center.appendChild(compPlate);
-    } else {
-      center.appendChild(this._buildSportEventTypoBadge(ev.competitionLabel || ev.title));
-    }
+    const renderEventCenter = (logoUrl) => {
+      center.replaceChildren();
+      if (logoUrl && !this.failedUrls.has(logoUrl)) {
+        const compPlate = document.createElement('div');
+        compPlate.className = 'sport-network-league-plate sport-event-comp-plate';
+        const cImg = this._createImg(logoUrl, ev.leagueName || ev.title, 'sport-network-league-img', () => {
+          compPlate.replaceWith(this._buildSportEventTypoBadge(ev.competitionLabel || ev.title));
+        });
+        compPlate.appendChild(cImg);
+        center.appendChild(compPlate);
+      } else {
+        center.appendChild(this._buildSportEventTypoBadge(ev.competitionLabel || ev.title));
+      }
+    };
+    renderEventCenter(ev.leagueLogo);
     stage.appendChild(center);
 
     if (ev.progress > 0) {
@@ -1594,14 +1847,32 @@ export class HomeDashboardController {
     title.textContent = ev.title || ev.leagueName;
     const sub = document.createElement('div');
     sub.className = 'sport-match-sub';
-    const compPrefix = ev.competitionLabel ? `${ev.competitionLabel} · ` : '';
+    const compPrefixSpan = document.createElement('span');
+    compPrefixSpan.textContent = ev.competitionLabel ? `${ev.competitionLabel} · ` : '';
     const chSpan = document.createElement('span');
     chSpan.className = 'sport-matched-channel';
     chSpan.textContent = ev.matchedChannel.title;
-    sub.append(document.createTextNode(compPrefix), chSpan);
+    sub.append(compPrefixSpan, chSpan);
     body.append(title, sub);
 
     card.append(stage, body);
+
+    // On-demand async competition logo resolution for non-team sports (Golf, Tennis, F1, MotoGP, Cycling, etc.)
+    if (!ev.leagueLogo || this.failedUrls.has(ev.leagueLogo)) {
+      resolveSportCardArtwork({ ...ev, leagueLogo: '' }).then((art) => {
+        if (!art || renderToken !== this._sportRenderToken || !card.isConnected) return;
+        const resolvedUrl = art.leagueDarkLogo || art.leagueLogo;
+        if (resolvedUrl && !this.failedUrls.has(resolvedUrl)) {
+          ev.leagueLogo = resolvedUrl;
+          renderEventCenter(resolvedUrl);
+        }
+        if (art.leagueName && !ev.competitionLabel) {
+          ev.competitionLabel = art.leagueName;
+          compPrefixSpan.textContent = `${art.leagueName} · `;
+        }
+      }).catch(() => {});
+    }
+
     return card;
   }
 
@@ -1668,10 +1939,8 @@ export class HomeDashboardController {
     probe.src = url;
   }
 
-  _buildClubCrestNode(teamName, logoUrl, size = 'lg', bgHex = '#0B1633') {
-    const wrap = document.createElement('div');
-    wrap.className = `sport-crest sport-crest-${size}`;
-
+  _populateClubCrest(wrap, teamName, logoUrl, bgHex = '#0B1633') {
+    if (!wrap) return;
     const attachMonogram = () => {
       wrap.replaceChildren();
       wrap.classList.add('is-monogram');
@@ -1680,6 +1949,8 @@ export class HomeDashboardController {
       wrap.appendChild(m);
     };
 
+    wrap.replaceChildren();
+    wrap.classList.remove('is-monogram');
     if (logoUrl && !this.failedUrls.has(logoUrl)) {
       const img = this._createImg(logoUrl, teamName, 'sport-crest-img', attachMonogram);
       this._applyAutoDarkCrestContrast(img, teamName, bgHex);
@@ -1687,6 +1958,12 @@ export class HomeDashboardController {
     } else {
       attachMonogram();
     }
+  }
+
+  _buildClubCrestNode(teamName, logoUrl, size = 'lg', bgHex = '#0B1633') {
+    const wrap = document.createElement('div');
+    wrap.className = `sport-crest sport-crest-${size}`;
+    this._populateClubCrest(wrap, teamName, logoUrl, bgHex);
     return wrap;
   }
 

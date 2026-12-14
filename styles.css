@@ -479,6 +479,27 @@ a {
   color: var(--cyan);
 }
 
+.channel-logo-box.is-sky-standby {
+  position: relative;
+  background: linear-gradient(135deg, #061538 0%, #0D2D6E 55%, #071940 100%);
+  border: 1px solid rgba(56, 178, 255, 0.34);
+  padding: 4px;
+}
+
+.channel-logo-box.is-sky-standby .sky-standby-watermark {
+  width: 145%;
+  opacity: 0.12;
+}
+
+.channel-logo-box.is-sky-standby .sky-standby-logo-compact {
+  position: relative;
+  z-index: 2;
+  width: 50px;
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.55));
+}
+
 .channel-logo-box img {
   max-width: 100%;
   max-height: 100%;
@@ -1277,6 +1298,14 @@ a {
   transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
+.live-stage-media.is-sky-standby {
+  background:
+    radial-gradient(circle at 22% 18%, rgba(34, 166, 255, 0.26), transparent 56%),
+    radial-gradient(circle at 82% 84%, rgba(239, 27, 45, 0.20), transparent 54%),
+    linear-gradient(135deg, #05112B 0%, #0D2B6B 52%, #07183B 100%);
+  border-color: rgba(56, 178, 255, 0.36);
+}
+
 .live-stage-card:hover .live-stage-media {
   border-color: var(--cyan);
   box-shadow: 0 16px 34px rgba(34, 211, 238, 0.18);
@@ -2066,6 +2095,48 @@ a {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Sky Sport 251–259 Standby Stage (no programming): frameless Sky Sport SVG + transparent SVG watermark */
+.sport-sky-standby-stage {
+  background:
+    radial-gradient(circle at 20% 22%, rgba(34, 166, 255, 0.28), transparent 54%),
+    radial-gradient(circle at 84% 82%, rgba(239, 27, 45, 0.22), transparent 52%),
+    linear-gradient(135deg, #05112B 0%, #0D2B6B 52%, #061638 100%);
+  border-color: rgba(56, 178, 255, 0.36);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sky-standby-watermark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) rotate(-8deg);
+  width: 128%;
+  height: auto;
+  opacity: 0.095;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.sky-standby-logo-wrap {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+
+.sky-standby-logo {
+  width: 158px;
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 6px 18px rgba(2, 6, 22, 0.62));
 }
 
 /* Top-left Time Pill (only visible overlay pill on sport event cards) */

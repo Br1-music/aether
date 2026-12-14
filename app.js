@@ -18,11 +18,14 @@ import {
 import { parseM3uInBackground, normalizeXtreamInBackground } from './parser-client.js';
 import { VirtualGrid } from './virtual-grid.js';
 import { AetherVideoPlayer } from './player.js';
-import { HomeDashboardController } from './home-dashboard.js';
+import { HomeDashboardController, createSkySportWordmarkSvg } from './home-dashboard.js';
 import { CinematicCatalogController } from './cinematic-catalog.js';
 import {
   clearSportsCache,
   fetchLiveSportEvents,
+  saveApiSportsKey,
+  parseSkySport25xChannel,
+  isNoProgrammingEpgTitle,
   isSportsChannel,
   isFreeToAirChannel,
   isExcludedEntertainmentOrCinema,
@@ -364,6 +367,9 @@ function decodeAndroidSyncCode(rawInput) {
     const json = JSON.parse(decodeBase64Url(token.slice(SYNC_PREFIX.length)));
     const type = String(json.t || '').toUpperCase();
     if (type !== 'XTREAM' && type !== 'M3U_URL') return null;
+    if (json.ak && String(json.ak).trim()) {
+      saveApiSportsKey(String(json.ak).trim());
+    }
     return {
       name: String(json.n || 'Aether').trim() || 'Aether',
       type,
@@ -701,6 +707,15 @@ async function prefetchHomeShortEpg() {
     return true;
   };
 
+  // 1a) Explicitly prioritize ALL Sky Sport 251–259 channels so active programs vs standby state update immediately
+  let sky25xCount = 0;
+  for (let i = 0; i < state.catalog.live.length && sky25xCount < 24; i++) {
+    const ch = state.catalog.live[i];
+    if (parseSkySport25xChannel(ch) && pushCandidate(ch)) {
+      sky25xCount++;
+    }
+  }
+
   let leadingCount = 0;
   for (let i = 0; i < state.catalog.live.length && leadingCount < 8; i++) {
     const ch = state.catalog.live[i];
@@ -712,7 +727,7 @@ async function prefetchHomeShortEpg() {
   }
 
   let sportCount = 0;
-  for (let i = 0; i < state.catalog.live.length && sportCount < 44; i++) {
+  for (let i = 0; i < state.catalog.live.length && sportCount < 72; i++) {
     const ch = state.catalog.live[i];
     if (isSportsChannel(ch) && pushCandidate(ch)) {
       sportCount++;
@@ -800,8 +815,14 @@ async function prefetchHomeShortEpg() {
       })
     );
 
-    // Progressive refresh after first batch so live sport cards appear fast
-    if (batchUpdated && offset === 0 && token === state.epgFetchToken && state.tab === 'home' && getActiveProfile()) {
+    // Progressive refresh on early batches so Sky Sport 251–259 & live sport cards appear fast
+    if (
+      batchUpdated &&
+      (offset === 0 || offset === 16) &&
+      token === state.epgFetchToken &&
+      state.tab === 'home' &&
+      getActiveProfile()
+    ) {
       renderHomeView();
     }
   }
@@ -1219,10 +1240,21 @@ function buildChannelCard(item, list, index) {
   card.className = 'channel-card';
   card.onclick = () => videoPlayer.open(item, list, index);
 
-  const logoBox = document.createElement('div');
-  logoBox.className = 'channel-logo-box';
+  const epg = state.epgMap ? state.epgMap.get(item.id) : null;
+  const sky25x = parseSkySport25xChannel(item);
+  const isSkyStandby = Boolean(
+    sky25x && (!epg || epg.isLive === false || isNoProgrammingEpgTitle(epg.nowTitle, item.title))
+  );
 
-  if (item.logo && !failedImageUrls.has(item.logo)) {
+  const logoBox = document.createElement('div');
+  logoBox.className = isSkyStandby ? 'channel-logo-box is-sky-standby' : 'channel-logo-box';
+
+  if (isSkyStandby) {
+    logoBox.append(
+      createSkySportWordmarkSvg({ isWatermark: true }),
+      createSkySportWordmarkSvg({ isWatermark: false, compact: true })
+    );
+  } else if (item.logo && !failedImageUrls.has(item.logo)) {
     const img = buildLazyImage(item.logo, item.title, () => attachLogoFallback(logoBox, 'live', item.title));
     logoBox.appendChild(img);
   } else {
@@ -1242,7 +1274,9 @@ function buildChannelCard(item, list, index) {
 
   const cat = document.createElement('div');
   cat.className = 'channel-cat';
-  cat.textContent = item.category;
+  cat.textContent = isSkyStandby
+    ? 'Nessuna programmazione'
+    : (epg && epg.nowTitle && epg.isLive !== false ? epg.nowTitle : item.category);
   info.append(titleRow, cat);
 
   const favBtn = buildFavButton(item.id);
