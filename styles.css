@@ -481,17 +481,9 @@ a {
 
 .channel-logo-box.is-sky-standby {
   position: relative;
-  background:
-    radial-gradient(circle at 50% 50%, rgba(216, 230, 255, 0.34), rgba(21, 52, 120, 0.45) 62%, transparent 100%),
-    linear-gradient(135deg, #0A1638 0%, #153478 55%, #091330 100%);
-  border: 1px solid rgba(56, 178, 255, 0.34);
+  background: linear-gradient(135deg, #D2E4FF 0%, #EAF3FF 55%, #C0DAFF 100%);
+  border: 1px solid rgba(29, 107, 255, 0.36);
   padding: 5px;
-}
-
-.channel-logo-box.is-sky-standby .sky-standby-watermark {
-  width: 135%;
-  opacity: 0.08;
-  filter: brightness(0) invert(1);
 }
 
 .channel-logo-box.is-sky-standby .sky-standby-logo-compact {
@@ -503,7 +495,7 @@ a {
   height: auto;
   object-fit: contain;
   display: block;
-  filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.25)) drop-shadow(0 2px 5px rgba(0, 0, 0, 0.45));
+  filter: drop-shadow(0 1px 3px rgba(10, 26, 68, 0.16));
 }
 
 .channel-logo-box img {
@@ -1307,11 +1299,8 @@ a {
 }
 
 .live-stage-media.is-sky-standby {
-  background:
-    radial-gradient(circle at 50% 50%, rgba(216, 230, 255, 0.34), rgba(59, 130, 246, 0.14) 56%, transparent 82%),
-    radial-gradient(circle at 84% 84%, rgba(239, 27, 45, 0.20), transparent 54%),
-    linear-gradient(135deg, #0A1638 0%, #153478 52%, #091330 100%);
-  border-color: rgba(56, 178, 255, 0.36);
+  background: linear-gradient(135deg, #D2E4FF 0%, #EAF3FF 54%, #C0DAFF 100%);
+  border-color: rgba(29, 107, 255, 0.40);
 }
 
 .live-stage-card:hover .live-stage-media {
@@ -2167,31 +2156,13 @@ a {
   background: rgba(11, 26, 58, 0.14);
 }
 
-/* Sky Sport 251–259 Standby Stage (no programming): official Sky Sport PNG fitted proportionally */
+/* Sky Sport 251–259 Standby Stage (no programming): official Sky Sport PNG on clean light sky-blue canvas (nothing underneath) */
 .sport-sky-standby-stage {
-  background:
-    radial-gradient(circle at 50% 50%, rgba(216, 230, 255, 0.34), rgba(59, 130, 246, 0.14) 56%, transparent 82%),
-    radial-gradient(circle at 84% 82%, rgba(239, 27, 45, 0.20), transparent 52%),
-    linear-gradient(135deg, #0A1638 0%, #153478 52%, #091330 100%);
-  border-color: rgba(56, 178, 255, 0.36);
+  background: linear-gradient(135deg, #D2E4FF 0%, #EAF3FF 54%, #C0DAFF 100%);
+  border-color: rgba(29, 107, 255, 0.40);
   display: flex;
   align-items: center;
   justify-content: center;
-}
-
-.sky-standby-watermark {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%) rotate(-6deg);
-  width: 112%;
-  max-height: 76%;
-  height: auto;
-  object-fit: contain;
-  opacity: 0.08;
-  filter: brightness(0) invert(1);
-  pointer-events: none;
-  z-index: 1;
 }
 
 .sky-standby-logo-wrap {
@@ -2215,7 +2186,7 @@ a {
   height: auto;
   object-fit: contain;
   display: block;
-  filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.26)) drop-shadow(0 5px 14px rgba(2, 6, 22, 0.55));
+  filter: drop-shadow(0 3px 10px rgba(10, 26, 68, 0.16));
 }
 
 /* Top-left Time Pill (only visible overlay pill on sport event cards) */

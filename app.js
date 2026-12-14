@@ -1254,10 +1254,7 @@ function buildChannelCard(item, list, index) {
   logoBox.className = isSkyStandby ? 'channel-logo-box is-sky-standby' : 'channel-logo-box';
 
   if (isSkyStandby) {
-    logoBox.append(
-      createSkySportWordmarkSvg({ isWatermark: true }),
-      createSkySportWordmarkSvg({ isWatermark: false, compact: true })
-    );
+    logoBox.append(createSkySportWordmarkSvg({ isWatermark: false, compact: true }));
   } else if (item.logo && !failedImageUrls.has(item.logo)) {
     const img = buildLazyImage(item.logo, item.title, () => attachLogoFallback(logoBox, 'live', item.title));
     applyDarkLogoContrast(img, item.title, '#121032');

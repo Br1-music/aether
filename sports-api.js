@@ -20,10 +20,10 @@ const MAX_PERSISTED_ARTWORK = 600;
 
 // ── Broadcaster, Sport, Free-to-Air, Sky 251-259 & Exclusion Regexes ────────
 export const CINEMA_ENTERTAINMENT_RE =
-  /\b(cinema|cine\s*\d*|movie|movies|film|films|serie\s*tv|series|intrattenimento|entertainment|primafila|prima\s*fila|sky\s*uno|sky\s*atlantic|sky\s*serie|sky\s*cinema|sky\s*arte|sky\s*nature|sky\s*documentaries|sky\s*investigation|comedy|crime|drama|action|thriller|horror|romance|family|cult|suspense|kids|cartoni|cartoon|boing|k2|frisbee|super!|nick|disney|pixar|anime|documentar[iy]|discovery|nat\s*geo|national\s*geographic|history|focus|giallo|top\s*crime|real\s*time|food\s*network|hgtv|dmax|motor\s*trend|musica|music|mtv|vh1|radio|shopping|qvc|adult|xxx|18\+|erotic|playboy|brazzers|hustler|vod|on\s*demand)\b/i;
+  /\b(cinema|cine\s*\d*|movie|movies|film|films|serie\s*tv|series|intrattenimento|entertainment|primafila|prima\s*fila|sky\s*uno|sky\s*atlantic|sky\s*serie|sky\s*cinema|sky\s*arte|sky\s*nature|sky\s*documentaries|sky\s*investigation|comedy|crime|drama|action|thriller|horror|romance|family|cult|suspense|kids|cartoni|cartoon|boing|k2|frisbee|super!|nick|disney|pixar|anime|documentar[iy]|discovery|nat\s*geo|national\s*geographic|history|focus|giallo|top\s*crime|real\s*time|food\s*network|hgtv|dmax|motor\s*trend|nove|canale\s*9|9\s*hd|cielo|rete\s*4|la\s*7|la7d?|rai\s*4|rai\s*5|rai\s*movie|rai\s*premium|iris|twentyseven|la\s*5|mediaset\s*extra|italia\s*due|tgcom|musica|music|mtv|vh1|radio|shopping|qvc|adult|xxx|18\+|erotic|playboy|brazzers|hustler|vod|on\s*demand)\b/i;
 
 export const FREE_TO_AIR_CHANNEL_RE =
-  /\b(rai\s*[12345]|rai\s*uno|rai\s*due|rai\s*tre|rai\s*sport|raisport|canale\s*5|italia\s*[12]|rete\s*4|la\s*7|la7d?|tv\s*8|tv8|nove|9\s*hd|cielo|20\s*mediaset|mediaset\s*20|venti|rai\s*movie|iris|twentyseven|la\s*5|mediaset\s*extra|italia\s*due|tgcom|dtt|digitale\s*terrestre|tv\s*in\s*chiaro|nazionali|generalisti)\b/i;
+  /\b(rai\s*[123]|rai\s*uno|rai\s*due|rai\s*tre|rai\s*sport|raisport|canale\s*5|italia\s*1|tv\s*8|tv8|20\s*mediaset|mediaset\s*20|sportitalia|supertennis)\b/i;
 
 export const SPORT_CHANNEL_RE =
   /\b(sport|sports|calcio|football|soccer|dazn|eurosport|raisport|rai\s*sport|sportitalia|supertennis|skysport|sky\s*sports?|sky\s*calcio|now\s*sport|prime\s*video\s*(?:sport|calcio|champions|live|eventi|ppv|\d)|amazon\s*prime\s*(?:sport|live|\d)|apple\s*tv\+?\s*(?:mls|sport|live|\d)|mls\s*(?:season\s*pass|pass|live|\d)?|como\s*tv|comotv|mola\s*tv|inter\s*tv|milan\s*tv|juventus|roma\s*tv|lazio|f1|formula\s*1|motogp|tennis|nba|espn|bein|tnt\s*sports?|bt\s*sport|fox\s*sports?|paramount\+?\s*sport|peacock\s*sport|movistar\s*(?:deportes|liga|campeones)|m\+\s*(?:liga|campeones|deportes)|laliga\s*tv|canal\+?\s*(?:sport|foot)|eleven|gol\s*tv|ziggo\s*sport|arena\s*sport|cosmote\s*sport|nova\s*sports?|polsat\s*sport|viaplay\s*sport|supersport|optus\s*sport|stan\s*sport|setanta|tsn\d*|sportsnet|sport\s*tv\s*\d*|combat|ufc|boxe|golf|ciclismo|volley|pallavolo|rugby|basket|hockey|padel|snooker|darts)\b/i;
@@ -31,8 +31,12 @@ export const SPORT_CHANNEL_RE =
 export const SPORT_PROGRAM_RE =
   /\b(calcio|serie\s*[abc]|champions\s*league|europa\s*league|conference\s*league|coppa\s*italia|supercoppa|premier\s*league|championship|league\s*one|league\s*two|fa\s*cup|carabao\s*cup|la\s*liga|laliga|copa\s*del\s*rey|bundesliga|dfb\s*pokal|ligue\s*[12]|coupe\s*de\s*france|eredivisie|scottish\s*prem|premiership|liga\s*portugal|jupiler|pro\s*league|super\s*lig|s[uü]per\s*lig|mls|major\s*league\s*soccer|libertadores|sudamericana|saudi\s*pro|brasileirao|liga\s*mx|mondiali|europei|copa\s*america|nations\s*league|diretta\s*gol|formula\s*1|\bf1\b|formula\s*[23]|gran\s*premio|\bgp\b|qualifiche|gara\s*(?:sprint|f1|motogp)|motogp|moto\s*2|moto\s*3|superbike|wrc|rally|indycar|nascar|tennis|atp|wta|wimbledon|roland\s*garros|us\s*open|australian\s*open|davis\s*cup|internazionali|masters\s*1000|basket|nba|wnba|eurolega|euroleague|eurocup|pallacanestro|lba|acb|volley|pallavolo|superlega|cev\b|serie\s*a1|ciclismo|giro\s*d['’]?italia|tour\s*de\s*france|vuelta|classica|milano[\s-]sanremo|parigi[\s-]roubaix|rugby|sei\s*nazioni|six\s*nations|urc|top\s*14|champions\s*cup|boxe|pugilato|ufc|mma|golf|pga\s*tour|dp\s*world\s*tour|european\s*tour|ryder\s*cup|masters\s*golf|augusta|the\s*open|lpga|liv\s*golf|open\s*d['’]?italia|sci\s*alpino|biathlon|coppa\s*del\s*mondo|atletica|nuoto|olimpiadi|pallanuoto|pallamano|handball|ehf\b|scherma|snooker|darts|padel|partita|derby|semifinale|finale|quarti\s*di\s*finale|ottavi|playoff|nfl|nhl|mlb|hockey|baseball|afl)\b/i;
 
+// Unmistakable live sport events for Free-to-Air TV (never matches generic quiz/show words like "finale", "partita", "classica", or bare hyphens)
+const STRICT_FTA_SPORT_PROGRAM_RE =
+  /\b(calcio|serie\s*[ab]|champions\s*league|europa\s*league|conference\s*league|coppa\s*italia|supercoppa|premier\s*league|fa\s*cup|la\s*liga|laliga|bundesliga|ligue\s*1|nations\s*league|mondiali\s+di|europei\s+di|coppa\s+del\s+mondo|formula\s*1|\bf1\b|gran\s*premio|motogp|moto\s*2|moto\s*3|superbike|tennis|\batp\b|\bwta\b|wimbledon|roland\s*garros|us\s*open|australian\s*open|davis\s*cup|coppa\s*davis|basket|pallacanestro|\bnba\b|eurolega|volley|pallavolo|superlega|ciclismo|giro\s*d['’]?italia|tour\s*de\s*france|vuelta|milano[\s-]sanremo|rugby|sei\s*nazioni|six\s*nations|pugilato|boxe|sci\s*alpino|slalom|biathlon|atletica|nuoto|pallanuoto|scherma|olimpiadi|nfl|super\s*bowl)\b/i;
+
 const NON_LIVE_OR_NON_SPORT_PROGRAM_RE =
-  /\b(replica|repliche|highlights|sintesi|differita|archivio|documentario|docufilm|telegiornale|\btg\s*[12345]?\b|meteo|oroscopo|film|fiction|soap|telenovela|quiz|show|variet[aà]|talk\s*show|striscia\s*la\s*notizia|affari\s*tuoi|l['’]eredit[aà]|uomini\s*e\s*donne|amici|grande\s*fratello|isola\s*dei\s*famosi|chi\s*l['’]ha\s*visto|le\s*iene|report|porta\s*a\s*porta|mattino|pomeriggio|piazza\s*pulita|dimarted[iì]|cartabianca|propaganda\s*live|masterchef|x\s*factor|pechino\s*express|4\s*ristoranti|cucine\s*da\s*incubo|tg\s*sport|rassegna\s*stampa|calciomercato|speciale|magazine|rubrica|studio\s*sport|sport\s*24|sky\s*sport\s*24|pre\s*partita|post\s*partita)\b/i;
+  /\b(replica|repliche|highlights|sintesi|differita|archivio|documentario|docufilm|telegiornale|\btg\s*[12345]?\b|meteo|oroscopo|film|fiction|soap|telenovela|quiz|game\s*show|gioco|concorso|show|variet[aà]|talk\s*show|striscia\s*la\s*notizia|affari\s*tuoi|l['’]eredit[aà]|reazione\s*a\s*catena|avanti\s*un\s*altro|caduta\s*libera|la\s*ruota\s*della\s*fortuna|chi\s*vuol\s*essere\s*milionario|cash\s*or\s*trash|don['’]?t\s*forget\s*the\s*lyrics|chiss[aà]\s*chi\s*[eè]|the\s*cage|little\s*big\s*italy|la\s*corrida|che\s*tempo\s*che\s*fa|fratelli\s*di\s*crozza|only\s*fun|comedy\s*match|4\s*hotel|100%\s*italia|guess\s*my\s*age|uomini\s*e\s*donne|amici|grande\s*fratello|isola\s*dei\s*famosi|chi\s*l['’]ha\s*visto|le\s*iene|report|porta\s*a\s*porta|mattino|pomeriggio|piazza\s*pulita|dimarted[iì]|cartabianca|propaganda\s*live|masterchef|x\s*factor|pechino\s*express|4\s*ristoranti|cucine\s*da\s*incubo|tg\s*sport|rassegna\s*stampa|calciomercato|speciale|magazine|rubrica|studio\s*sport|sport\s*24|sky\s*sport\s*24|pre\s*partita|post\s*partita)\b/i;
 
 const NO_PROGRAMMING_EPG_RE =
   /^(?:nessuna\s+programmazione|nessun\s+(?:programma|evento)(?:\s+in\s+(?:onda|programma))?|programmazione\s+(?:non\s+disponibile|sospesa|terminata|assente)|programma\s+non\s+disponibile|non\s+(?:ci\s+sono|sono\s+previsti)\s+programmi|(?:i\s+programmi|le\s+trasmissioni|la\s+programmazione)\s+(?:riprenderanno|riprendono|sono\s+sospes[ei]|terminano).*|riprenderanno\s+alle.*|fine\s+(?:delle\s+)?trasmissioni|trasmissioni\s+sospese|canale\s+(?:non\s+attivo|spento|chiuso|in\s+attesa|dedicato).*|non\s+in\s+onda|off[\s-]*air|no\s+(?:epg|info|information|program(?:ming)?|data|signal|event)|in\s+attesa\s+di\s+(?:programmazione|trasmissione|evento)|attesa\s+(?:evento|programmazione)|evento\s+non\s+disponibile|informazion[ei]\s+non\s+disponibil[ei]|guida\s+tv\s+non\s+disponibile|stand[\s-]*by|cartello(?:\s+.*)?|test(?:\s+card)?|chiuso|non\s+disponibile|la\s+casa\s+dello\s+sport|n\/a|-+|\.+)$/i;
@@ -838,8 +842,14 @@ export function isLiveSportProgram(epgTitle = '', epgDesc = '', isSportCategoryC
   if (CINEMA_ENTERTAINMENT_RE.test(title)) return false;
   if (NON_LIVE_OR_NON_SPORT_PROGRAM_RE.test(title)) return false;
 
-  // IMPORTANT: Check the EPG TITLE itself (never generic channel promo boilerplate inside epgDesc,
-  // which on idle Sky Sport 251-259 channels often lists "Champions League, Serie A, F1..."!).
+  // Free-to-Air / generalist channels (NOT in a sports category):
+  // STRICTLY require an unmistakable live sport competition/discipline in the EPG title.
+  // NEVER treat a generic hyphenated TV show title ("Cash or Trash - Chi offre di più") as a matchup!
+  if (!isSportCategoryChannel) {
+    return STRICT_FTA_SPORT_PROGRAM_RE.test(title);
+  }
+
+  // Dedicated sports channels: check the EPG TITLE itself (never generic channel promo boilerplate in epgDesc).
   const hasMatchup = Boolean(parseMatchTeamsOnly(title));
   const hasSportKeywordInTitle = SPORT_PROGRAM_RE.test(title);
   if (hasMatchup) return true;
@@ -850,10 +860,7 @@ export function isLiveSportProgram(epgTitle = '', epgDesc = '', isSportCategoryC
     return false;
   }
 
-  if (isSportCategoryChannel) {
-    return /\b(diretta|live)\b/i.test(title);
-  }
-  return false;
+  return /\b(diretta|live)\b/i.test(title);
 }
 
 export function detectSportSlug(text = '') {

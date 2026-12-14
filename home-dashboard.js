@@ -1034,7 +1034,6 @@ export class HomeDashboardController {
       topLine.className = 'sport-top-hairline';
       topLine.style.background = NETWORK_THEMES.SKY.topLine;
       stage.appendChild(topLine);
-      stage.appendChild(createSkySportWordmarkSvg({ isWatermark: true }));
 
       const favBtn = this._buildFavStar(ch.id, favoritesSet);
       favBtn.classList.add('stage-fav-btn');
@@ -1572,10 +1571,7 @@ export class HomeDashboardController {
     topLine.style.background = NETWORK_THEMES.SKY.topLine;
     stage.appendChild(topLine);
 
-    // Transparent Sky Sport SVG watermark in background
-    stage.appendChild(createSkySportWordmarkSvg({ isWatermark: true }));
-
-    // Frameless Sky Sport SVG logo centered in foreground (no box/plate)
+    // Frameless official Sky Sport logo centered in foreground (nothing underneath, no white box)
     const logoWrap = document.createElement('div');
     logoWrap.className = 'sky-standby-logo-wrap';
     logoWrap.appendChild(createSkySportWordmarkSvg({ isWatermark: false }));
