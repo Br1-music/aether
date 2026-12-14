@@ -601,6 +601,16 @@ export const NETWORK_THEMES = {
     border: 'rgba(255, 36, 56, 0.42)',
     progress: 'linear-gradient(90deg, #FF2438 0%, #FF8A80 100%)',
   },
+  COMO_TV: {
+    label: 'Como TV',
+    bg: 'linear-gradient(135deg, #FFFFFF 0%, #F4F8FF 58%, #FFFFFF 100%)',
+    beamPrimary: 'rgba(0, 87, 184, 0.08)',
+    beamSecondary: 'rgba(44, 181, 255, 0.05)',
+    topLine: 'linear-gradient(90deg, #0057B8 0%, #2CB5FF 100%)',
+    border: 'rgba(0, 87, 184, 0.34)',
+    progress: 'linear-gradient(90deg, #0057B8 0%, #2CB5FF 100%)',
+    isLight: true,
+  },
   OTHER: {
     label: 'Sport',
     bg: 'linear-gradient(180deg, #352F8D 0%, #241F68 100%)',
@@ -906,6 +916,7 @@ export function detectBroadcaster(channelName = '', categoryName = '', programTi
   if (/apple\s*tv|\bmls\b/.test(txt)) return 'APPLE_TV_MLS';
   if (/eurosport/.test(txt)) return 'EUROSPORT';
   if (/rai\s*sport|raisport/.test(txt)) return 'RAI_SPORT';
+  if (/\bcomo\s*tv\b|\bcomotv\b|\bmola\s*tv\b/.test(txt)) return 'COMO_TV';
   if (/\bespn\b/.test(txt)) return 'ESPN';
   return 'OTHER';
 }
@@ -1058,7 +1069,11 @@ export function parseSportMatchFromText(programTitle = '', channelName = '', cat
 
   const competitionLabel = detectCompetition(titleFirst, sportSlug) || detectCompetition(combined, sportSlug);
   const stageStyle =
-    broadcaster === 'SKY' || broadcaster === 'PRIME_VIDEO' || broadcaster === 'APPLE_TV_MLS' || broadcaster === 'ESPN'
+    broadcaster === 'SKY' ||
+    broadcaster === 'PRIME_VIDEO' ||
+    broadcaster === 'APPLE_TV_MLS' ||
+    broadcaster === 'COMO_TV' ||
+    broadcaster === 'ESPN'
       ? 'network'
       : 'split';
   return {

@@ -507,7 +507,11 @@ export function buildHomeDashboardState({
     const timeDisplay = (epg && epg.timeStart) || ev.kickoffTime || '';
     const broadcaster = detectBroadcaster(matchedChannel.title, matchedChannel.category, epg ? epg.nowTitle : '');
     const stageStyle =
-      broadcaster === 'SKY' || broadcaster === 'PRIME_VIDEO' || broadcaster === 'APPLE_TV_MLS' || broadcaster === 'ESPN'
+      broadcaster === 'SKY' ||
+      broadcaster === 'PRIME_VIDEO' ||
+      broadcaster === 'APPLE_TV_MLS' ||
+      broadcaster === 'COMO_TV' ||
+      broadcaster === 'ESPN'
         ? 'network'
         : broadcaster === 'DAZN'
           ? 'split'
@@ -673,53 +677,24 @@ function createSmallIconSvg(type) {
 }
 
 /**
- * Frameless Sky Sport vector SVG wordmark (zero surrounding box/plate).
- * Used both as the crisp foreground wordmark and as the transparent background watermark
- * on Sky Sport 251–259 channels when no programming is scheduled.
+ * Official Sky Sport 2026 transparent logo image (zero surrounding white box/plate).
+ * Used both as the crisp foreground logo (fitted proportionally to its container) and
+ * as the subtle translucent background watermark on Sky Sport 251–259 standby cards.
  */
 export function createSkySportWordmarkSvg({ isWatermark = false, compact = false } = {}) {
-  const svg = document.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 280 68');
-  svg.setAttribute('fill', 'none');
-  svg.setAttribute('role', isWatermark ? 'presentation' : 'img');
+  const img = document.createElement('img');
+  img.src = './sky-sport-logo.png';
+  img.decoding = 'async';
+  img.draggable = false;
   if (isWatermark) {
-    svg.setAttribute('aria-hidden', 'true');
-    svg.classList.add('sky-standby-watermark');
+    img.alt = '';
+    img.setAttribute('aria-hidden', 'true');
+    img.className = 'sky-standby-watermark';
   } else {
-    svg.setAttribute('aria-label', 'Sky Sport');
-    svg.classList.add(compact ? 'sky-standby-logo-compact' : 'sky-standby-logo');
+    img.alt = 'Sky Sport';
+    img.className = compact ? 'sky-standby-logo-compact' : 'sky-standby-logo';
   }
-
-  const skyText = document.createElementNS(SVG_NS, 'text');
-  skyText.setAttribute('x', '18');
-  skyText.setAttribute('y', '48');
-  skyText.setAttribute('font-family', "'Archivo', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif");
-  skyText.setAttribute('font-size', '44');
-  skyText.setAttribute('font-weight', '800');
-  skyText.setAttribute('letter-spacing', '-2.2');
-  skyText.setAttribute('fill', isWatermark ? 'rgba(255, 255, 255, 0.95)' : '#FFFFFF');
-  skyText.textContent = 'sky';
-
-  const sportText = document.createElementNS(SVG_NS, 'text');
-  sportText.setAttribute('x', '104');
-  sportText.setAttribute('y', '48');
-  sportText.setAttribute('font-family', "'Archivo', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif");
-  sportText.setAttribute('font-size', '44');
-  sportText.setAttribute('font-weight', '700');
-  sportText.setAttribute('letter-spacing', '-1.4');
-  sportText.setAttribute('fill', isWatermark ? 'rgba(255, 255, 255, 0.72)' : '#EF1B2D');
-  sportText.textContent = 'sport';
-
-  const accentBar = document.createElementNS(SVG_NS, 'rect');
-  accentBar.setAttribute('x', '106');
-  accentBar.setAttribute('y', '54');
-  accentBar.setAttribute('width', '148');
-  accentBar.setAttribute('height', '3.2');
-  accentBar.setAttribute('rx', '1.6');
-  accentBar.setAttribute('fill', isWatermark ? 'rgba(255, 255, 255, 0.45)' : '#EF1B2D');
-
-  svg.append(skyText, sportText, accentBar);
-  return svg;
+  return img;
 }
 
 /**
@@ -1636,12 +1611,16 @@ export class HomeDashboardController {
     stage.className = ev.stageStyle === 'network' ? 'sport-stage sport-network-stage' : 'sport-stage sport-split-stage';
 
     const compBadges = instantCompetitionBadges(ev.competitionLabel || ev.leagueName, ev.broadcasterHint, ev.sportSlug);
-    const leagueLogoUrl = ev.leagueDarkLogo || compBadges.dark || ev.leagueLogo || compBadges.light || '';
+    const networkTheme = ev.stageStyle === 'network' ? (NETWORK_THEMES[ev.broadcasterHint] || NETWORK_THEMES.SKY) : null;
+    const isLightStage = Boolean(networkTheme && networkTheme.isLight);
+    const leagueLogoUrl = isLightStage
+      ? (ev.leagueLogo || compBadges.light || ev.leagueDarkLogo || compBadges.dark || '')
+      : (ev.leagueDarkLogo || compBadges.dark || ev.leagueLogo || compBadges.light || '');
 
     let homeCrestNode = null;
     let awayCrestNode = null;
-    let homeBgHex = '#0B1633';
-    let awayBgHex = '#0B1633';
+    let homeBgHex = isLightStage ? '#FFFFFF' : '#0B1633';
+    let awayBgHex = isLightStage ? '#FFFFFF' : '#0B1633';
     let centerTileRef = null;
     let networkLeagueSlotRef = null;
 
@@ -1653,7 +1632,7 @@ export class HomeDashboardController {
         const lImg = this._createImg(logoUrl, label, 'sport-network-league-img', () => {
           lPlate.textContent = (label || '').slice(0, 14);
         });
-        applyDarkLogoContrast(lImg, label, '#0B1633');
+        applyDarkLogoContrast(lImg, label, isLightStage ? '#FFFFFF' : '#0B1633');
         lPlate.appendChild(lImg);
         slot.appendChild(lPlate);
       } else if (label) {
@@ -1681,7 +1660,8 @@ export class HomeDashboardController {
     };
 
     if (ev.stageStyle === 'network') {
-      const theme = NETWORK_THEMES[ev.broadcasterHint] || NETWORK_THEMES.SKY;
+      const theme = networkTheme || NETWORK_THEMES.SKY;
+      if (isLightStage) stage.classList.add('is-light-stage');
       stage.style.background = theme.bg;
       stage.style.borderColor = theme.border;
       stage.style.setProperty('--beam-primary', theme.beamPrimary);
@@ -1696,7 +1676,7 @@ export class HomeDashboardController {
       beams.className = 'sport-network-beams';
       stage.appendChild(beams);
 
-      // Left 56%: Home & Away crests side-by-side on dark studio canvas (auto dark-crest contrast)
+      // Left 56%: Home & Away crests side-by-side (auto dark-crest contrast skipped on white Como TV canvas)
       const studioGrid = document.createElement('div');
       studioGrid.className = 'sport-network-grid';
 
@@ -1709,8 +1689,10 @@ export class HomeDashboardController {
       const leagueCluster = document.createElement('div');
       leagueCluster.className = 'sport-network-league';
       networkLeagueSlotRef = document.createElement('div');
-      const darkOrLightLogo = ev.leagueDarkLogo || compBadges.dark || leagueLogoUrl;
-      renderNetworkLeagueBadge(networkLeagueSlotRef, darkOrLightLogo, ev.competitionLabel || ev.leagueName);
+      const preferredNetworkLogo = isLightStage
+        ? (ev.leagueLogo || compBadges.light || leagueLogoUrl)
+        : (ev.leagueDarkLogo || compBadges.dark || leagueLogoUrl);
+      renderNetworkLeagueBadge(networkLeagueSlotRef, preferredNetworkLogo, ev.competitionLabel || ev.leagueName);
       leagueCluster.appendChild(networkLeagueSlotRef);
 
       const season = document.createElement('div');
@@ -1814,7 +1796,9 @@ export class HomeDashboardController {
           ev.awayLogo = art.awayLogo;
           this._populateClubCrest(awayCrestNode, ev.awayTeam, art.awayLogo, awayBgHex);
         }
-        const resolvedLeague = art.leagueDarkLogo || art.leagueLogo || '';
+        const resolvedLeague = isLightStage
+          ? (art.leagueLogo || art.leagueDarkLogo || '')
+          : (art.leagueDarkLogo || art.leagueLogo || '');
         if (art.leagueName && (!ev.competitionLabel || ev.leagueName === ev.matchedChannel.title)) {
           ev.leagueName = art.leagueName;
           ev.competitionLabel = art.leagueName;
@@ -1852,8 +1836,11 @@ export class HomeDashboardController {
     };
 
     const theme = NETWORK_THEMES[ev.broadcasterHint] || NETWORK_THEMES.OTHER;
+    const isLightStage = Boolean(theme && theme.isLight);
     const stage = document.createElement('div');
-    stage.className = 'sport-stage sport-broadcaster-stage';
+    stage.className = isLightStage
+      ? 'sport-stage sport-broadcaster-stage is-light-stage'
+      : 'sport-stage sport-broadcaster-stage';
     stage.style.background = theme.bg;
     stage.style.borderColor = theme.border;
     stage.style.setProperty('--beam-primary', theme.beamPrimary);
@@ -1887,7 +1874,7 @@ export class HomeDashboardController {
         const cImg = this._createImg(logoUrl, ev.leagueName || ev.title, 'sport-network-league-img', () => {
           compPlate.replaceWith(this._buildSportEventTypoBadge(ev.competitionLabel || ev.title));
         });
-        applyDarkLogoContrast(cImg, ev.leagueName || ev.title, '#0B1633');
+        applyDarkLogoContrast(cImg, ev.leagueName || ev.title, isLightStage ? '#FFFFFF' : '#0B1633');
         compPlate.appendChild(cImg);
         center.appendChild(compPlate);
       } else {
@@ -1929,7 +1916,9 @@ export class HomeDashboardController {
     if (!ev.leagueLogo || this.failedUrls.has(ev.leagueLogo)) {
       resolveSportCardArtwork({ ...ev, leagueLogo: '' }).then((art) => {
         if (!art || renderToken !== this._sportRenderToken || !card.isConnected) return;
-        const resolvedUrl = art.leagueDarkLogo || art.leagueLogo;
+        const resolvedUrl = isLightStage
+          ? (art.leagueLogo || art.leagueDarkLogo)
+          : (art.leagueDarkLogo || art.leagueLogo);
         if (resolvedUrl && !this.failedUrls.has(resolvedUrl)) {
           ev.leagueLogo = resolvedUrl;
           renderEventCenter(resolvedUrl);
