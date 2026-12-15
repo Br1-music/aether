@@ -1,0 +1,10 @@
+{
+  "appName": "Aether",
+  "packageName": "com.aistudio.aetheriptv.xmpqzk",
+  "versionCode": 73,
+  "versionName": "2.2.29",
+  "publishedAt": "2026-12-15",
+  "apkUrl": "https://github.com/Br1-music/br1-aether/releases/latest/download/Aether.apk",
+  "updateUrl": "https://github.com/Br1-music/br1-aether/releases/latest",
+  "releaseNotes": "Migrazione completa delle API sport a TheSportsDB (loghi ufficiali squadre e competizioni su Android e Web), nuovo sfondo blu elettrico Sky Sport per i canali 251–259 senza programmazione attiva (sostituito automaticamente dalla card con loghi di squadre e competizione come Champions, Serie A, Serie C, Bundesliga e Premier League non appena inizia un evento), rimozione definitiva della dicitura Sky Calcio sugli eventi di tennis e altri sport, filtro rigoroso per evitare false card partita sui programmi con trattino e sui programmi non sportivi/non live della TV generalista."
+}

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="384dp"
+    android:height="336dp"
+    android:viewportWidth="384"
+    android:viewportHeight="336">
+
+    <!-- Left diagonal indigo pillar (exact geometry from aether-icona-app.svg / aether-simbolo-colore.png) -->
+    <path
+        android:fillColor="#5B4CFF"
+        android:strokeColor="#5B4CFF"
+        android:strokeWidth="8"
+        android:strokeLineJoin="round"
+        android:pathData="M149,18 L209,18 L79,318 L19,318 Z" />
+
+    <!-- Right diagonal indigo pillar -->
+    <path
+        android:fillColor="#5B4CFF"
+        android:strokeColor="#5B4CFF"
+        android:strokeWidth="8"
+        android:strokeLineJoin="round"
+        android:pathData="M214,108 L274,108 L365,318 L305,318 Z" />
+
+    <!-- Electric cyan Play triangle -->
+    <path
+        android:fillColor="#22D3EE"
+        android:strokeColor="#22D3EE"
+        android:strokeWidth="8"
+        android:strokeLineJoin="round"
+        android:pathData="M159,173 L159,263 L231,218 Z" />
+</vector>
