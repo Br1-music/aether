@@ -214,8 +214,12 @@
       </div>
 
       <div class="hint-box">
-        <strong>Nota su CORS &amp; HTTPS nei browser:</strong> alcuni server IPTV bloccano le richieste dirette da browser o trasmettono solo in <code>http://</code>.
-        Se una lista o un canale non si avvia direttamente, puoi inserire l'URL di un tuo proxy personale (ad esempio il <code>cloudflare-worker-proxy.js</code> gratuito incluso nel repository).
+        <strong>Bypass CORS &amp; HTTPS nei browser:</strong> Aether Web tenta già un bypass automatico per i link M3U, ma molti server IPTV bloccano i proxy pubblici o trasmettono video solo in <code>http://</code>.
+        Per bypassare tutto (liste e canali live), scarica il file <code>.m3u</code> e caricalo come <strong>file locale</strong>, oppure crea gratis in 1 minuto il tuo <strong>Cloudflare Worker</strong> (su <code>workers.cloudflare.com</code>) incollando il codice qui sotto:
+        <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <button type="button" class="btn" id="copyWorkerCodeBtn" style="padding:6px 12px;font-size:12px;">📋 Copia codice Cloudflare Worker</button>
+          <span id="copyWorkerFeedback" style="font-size:12px;color:var(--accent-teal);"></span>
+        </div>
       </div>
 
       <form id="webSettingsForm">

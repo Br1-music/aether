@@ -605,11 +605,117 @@ function proxifyUrl(url, item = null) {
   return proxied;
 }
 
+function decodeAllOriginsPayload(rawJsonText) {
+  const parsed = JSON.parse(rawJsonText);
+  const content = parsed && typeof parsed.contents === 'string' ? parsed.contents : '';
+  if (!content) return '';
+  if (content.startsWith('data:')) {
+    const commaIdx = content.indexOf(',');
+    if (commaIdx === -1) return '';
+    const meta = content.slice(0, commaIdx);
+    const payload = content.slice(commaIdx + 1);
+    if (meta.includes(';base64')) {
+      const bin = atob(payload);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+    }
+    return decodeURIComponent(payload);
+  }
+  return content;
+}
+
+async function fetchWithTimeout(url, timeoutMs = 15000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function looksLikeUnexpectedHtmlError(text, originalUrl) {
+  const trimmed = String(text || '').trimStart();
+  if (!trimmed) return true;
+  const lower = trimmed.slice(0, 200).toLowerCase();
+  const isHtml = lower.startsWith('<!doctype html') || lower.startsWith('<html') || lower.startsWith('<head');
+  if (!isHtml) return false;
+  // M3U / Xtream JSON / XMLTV endpoints never legitimately return HTML
+  const urlLower = String(originalUrl || '').toLowerCase();
+  return !urlLower.endsWith('.html') && !urlLower.endsWith('.htm');
+}
+
 async function fetchText(url) {
-  const target = proxifyUrl(url);
-  const resp = await fetch(target);
-  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-  return await resp.text();
+  const clean = String(url || '').trim();
+  const target = proxifyUrl(clean);
+  let lastErr = null;
+
+  // 1. Primary attempt (either user's custom proxy or direct browser fetch)
+  try {
+    const resp = await fetchWithTimeout(target, 15000);
+    if (resp.ok) {
+      return await resp.text();
+    }
+    lastErr = new Error(`HTTP ${resp.status}`);
+  } catch (err) {
+    lastErr = err;
+  }
+
+  // If the user explicitly configured a personal proxy, don't silently route through public relays
+  if (state.proxyUrl) {
+    throw lastErr || new Error('Failed to fetch');
+  }
+
+  // 2. If page is HTTPS and URL is HTTP, try transparent HTTPS upgrade directly first
+  if (window.location.protocol === 'https:' && /^http:\/\//i.test(clean)) {
+    try {
+      const upgraded = clean.replace(/^http:\/\//i, 'https://');
+      const resp = await fetchWithTimeout(upgraded, 10000);
+      if (resp.ok) {
+        const text = await resp.text();
+        if (!looksLikeUnexpectedHtmlError(text, clean)) return text;
+      }
+    } catch {
+      // Continue to automatic CORS relay fallbacks
+    }
+  }
+
+  // 3. Automatic public CORS relay fallbacks (bypasses browser CORS & HTTP-on-HTTPS blocks for M3U/Xtream)
+  const enc = encodeURIComponent(clean);
+  const relays = [
+    {
+      url: `https://api.allorigins.win/raw?url=${enc}`,
+      parse: (txt) => txt,
+      timeoutMs: 12000,
+    },
+    {
+      url: `https://api.allorigins.win/get?url=${enc}`,
+      parse: (txt) => decodeAllOriginsPayload(txt),
+      timeoutMs: 12000,
+    },
+    {
+      url: `https://api.codetabs.com/v1/proxy/?quest=${enc}`,
+      parse: (txt) => txt,
+      timeoutMs: 10000,
+    },
+  ];
+
+  for (const relay of relays) {
+    try {
+      const resp = await fetchWithTimeout(relay.url, relay.timeoutMs);
+      if (!resp.ok) continue;
+      const raw = await resp.text();
+      const decoded = relay.parse(raw);
+      if (decoded && !looksLikeUnexpectedHtmlError(decoded, clean)) {
+        return decoded;
+      }
+    } catch {
+      // Try next relay
+    }
+  }
+
+  throw lastErr || new Error('Failed to fetch');
 }
 
 async function fetchJson(url) {
@@ -954,7 +1060,7 @@ async function loadActiveProfileCatalog({ forceRefresh = false } = {}) {
     if (reqId !== state.loadRequestId) return;
     const msg = err && err.message ? err.message : String(err);
     showBanner(
-      `Impossibile caricare "${profile.name}" (${msg}). Se il server IPTV blocca i browser (CORS o HTTP su HTTPS), configura un Proxy personale nelle Impostazioni (⚙).`,
+      `Impossibile caricare "${profile.name}" (${msg}). Per bypassare il blocco CORS del server IPTV: scarica il file .m3u e caricalo come file locale, oppure configura il tuo Cloudflare Worker gratuito nelle Impostazioni (⚙).`,
       true
     );
     applyCatalogData({ live: [], movies: [], series: [], categories: { live: [], movies: [], series: [] } }, null, false);
@@ -1679,6 +1785,26 @@ function bindEvents() {
     closeModal(el.settingsModal);
     showBanner('Proxy rimosso.');
   };
+
+  const copyWorkerBtn = $('copyWorkerCodeBtn');
+  const copyWorkerFeedback = $('copyWorkerFeedback');
+  if (copyWorkerBtn) {
+    copyWorkerBtn.onclick = async () => {
+      try {
+        const resp = await fetch('./cloudflare-worker-proxy.js');
+        if (!resp.ok) throw new Error('File non trovato');
+        const code = await resp.text();
+        await navigator.clipboard.writeText(code);
+        if (copyWorkerFeedback) {
+          copyWorkerFeedback.textContent = '✓ Codice copiato! Incollalo su workers.cloudflare.com';
+        }
+      } catch {
+        if (copyWorkerFeedback) {
+          copyWorkerFeedback.textContent = 'Apri cloudflare-worker-proxy.js dal repository GitHub.';
+        }
+      }
+    };
+  }
 
   if (el.clearCacheBtn) {
     el.clearCacheBtn.onclick = async () => {

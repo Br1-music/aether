@@ -69,8 +69,8 @@ const GOLF_RE = /\b(golf|pga\s*tour|pga\s*championship|dp\s*world\s*tour|europea
 const BASKET_RE = /\b(basket|basketball|\bnba\b|\bwnba\b|eurolega|euroleague|eurocup|pallacanestro|\blba\b|unipolsai|serie\s*a\s*basket|liga\s*endesa|\bacb\b|\bbcl\b|fiba|olimpia\s*milano|ea7\s*milano|virtus\s*(?:segafredo\s*)?bologna|reyer\s*venezia|dinamo\s*sassari|germani\s*brescia|dolomiti\s*energia|aquila\s*trento|derthona|trapani\s*shark|openjobmetis\s*varese|vanoli\s*cremona|scafati\s*basket|pistoia\s*basket)\b/i;
 const VOLLEY_RE = /\b(volley|volleyball|pallavolo|superlega|credem\s*banca|\bcev\s*(?:champions|cup|challenge)|\btigot[aà]\b|serie\s*a1\s*(?:tigot[aà]|femminile|volley)|plusliga|\bvnl\b|volleyball\s*nations\s*league|sir\s*(?:susa|safety)\s*(?:vim\s*)?perugia|lube\s*civitanova|itas\s*trentino|trentino\s*volley|modena\s*volley|powervolley|vero\s*volley|imoco\s*conegliano|savino\s*del\s*bene|scandicci|rana\s*verona|gas\s*sales\s*piacenza)\b/i;
 const CYCLING_RE = /\b(ciclismo|cycling|giro\s*d['’]?italia|tour\s*de\s*france|vuelta|milano[\s-]sanremo|parigi[\s-]roubaix|giro\s*delle\s*fiandre|liegi[\s-]bastogne|strade\s*bianche|tirreno[\s-]adriatico|tappa|cronometro|\buci\b)\b/i;
-const COMBAT_RE = /\b(boxe|boxing|pugilato|\bufc\b|\bmma\b|wrestling|\bwwe\b|combat|bellator|\bpfl\b|kickboxing|muay\s*thai|judo|karate|taekwondo)\b/i;
-const RUGBY_RE = /\b(rugby|sei\s*nazioni|six\s*nations|top\s*14|\burc\b|united\s*rugby|premiership\s*rugby|investec\s*champions\s*cup|rugby\s*champions|rugby\s*world\s*cup|benetton\s*(?:rugby|treviso)|zebre\s*parma)\b/i;
+const COMBAT_RE = /\b(boxe|boxing|pugilato|\bufc\b|\bmma\b|wrestling|\bwwe\b|combat|bellator|\bpfl\b|oktagon|kickboxing|muay\s*thai|judo|karate|taekwondo)\b/i;
+const RUGBY_RE = /\b(rugby|sei\s*nazioni|six\s*nations|nations\s*championship|top\s*14|\burc\b|united\s*rugby|premiership\s*rugby|investec\s*champions\s*cup|rugby\s*champions|rugby\s*world\s*cup|benetton\s*(?:rugby|treviso)|zebre\s*parma)\b/i;
 const HOCKEY_RE = /\b(hockey|\bnhl\b|\bkhl\b|\bshl\b|\bicehl\b|del\s*hockey|stanley\s*cup|ghiaccio)\b/i;
 const NFL_RE = /\b(\bnfl\b|super\s*bowl|football\s*americano|ncaa\s*football)\b/i;
 const BASEBALL_RE = /\b(\bmlb\b|baseball|world\s*series|\bnpb\b|\bkbo\b)\b/i;
@@ -104,6 +104,7 @@ const VOLLEYBALL_COMPETITION_RULES = [
 ];
 
 const RUGBY_COMPETITION_RULES = [
+  [/nations\s+championship/i, 'NATIONS CHAMPIONSHIP'],
   [/rugby\s+world\s+cup|coppa\s+del\s+mondo|mondiali/i, 'RUGBY WORLD CUP'],
   [/rugby\s+champions\s+cup|investec\s+champions\s+cup|champions\s+cup/i, 'RUGBY CHAMPIONS'],
   [/rugby\s+challenge\s+cup|challenge\s+cup/i, 'RUGBY CHALLENGE'],
@@ -145,12 +146,14 @@ const MOTORSPORT_COMPETITION_RULES = [
   [/\bwrc\b|world\s+rally/i, 'WRC RALLY'],
   [/indycar/i, 'INDYCAR'],
   [/nascar/i, 'NASCAR'],
+  [/\bdtm\b/i, 'DTM'],
 ];
 
 const CYCLING_COMPETITION_RULES = [
   [/giro\s+d['’]?italia/i, "GIRO D'ITALIA"],
   [/tour\s+de\s+france/i, 'TOUR DE FRANCE'],
   [/vuelta/i, 'VUELTA'],
+  [/\buci\b|ciclismo|cycling|milano[\s-]sanremo|parigi[\s-]roubaix|strade\s+bianche/i, 'UCI CYCLING'],
 ];
 
 const WINTER_COMPETITION_RULES = [
@@ -205,7 +208,7 @@ const FOOTBALL_COMPETITION_RULES = [
   [/coppa\s+italia/i, 'COPPA ITALIA'],
   [/supercoppa/i, 'SUPERCOPPA'],
   [/premier\s+league/i, 'PREMIER LEAGUE'],
-  [/\bchampionship\b/i, 'CHAMPIONSHIP'],
+  [/(?<!nations\s)(?<!world\s)(?<!european\s)(?<!rugby\s)(?<!tour\s)(?<!pga\s)(?<!open\s)(?<!players\s)\bchampionship\b/i, 'CHAMPIONSHIP'],
   [/league\s+one/i, 'LEAGUE ONE'],
   [/league\s+two/i, 'LEAGUE TWO'],
   [/fa\s+cup/i, 'FA CUP'],
@@ -503,7 +506,7 @@ const THESPORTSDB_LEAGUE_DIRECTORY = {
     { label: 'SERIE A', id: '4332', leagueName: 'Italian Serie A', espnSlug: 'ita.1', priority: 100 },
     { label: 'SERIE B', id: '4394', leagueName: 'Italian Serie B', espnSlug: 'ita.2', priority: 84 },
     { label: 'COPPA ITALIA', id: '4506', leagueName: 'Coppa Italia', espnSlug: 'ita.coppa_italia', priority: 82 },
-    { label: 'SERIE C', id: '4621', leagueName: 'Italian Serie C', espnSlug: '', priority: 64 },
+    { label: 'SERIE C', id: '', leagueName: 'Italian Serie C', espnSlug: '', priority: 64 },
     { label: 'CHAMPIONS', id: '4480', leagueName: 'UEFA Champions League', espnSlug: 'uefa.champions', priority: 98 },
     { label: 'EUROPA LEAGUE', id: '4481', leagueName: 'UEFA Europa League', espnSlug: 'uefa.europa', priority: 94 },
     { label: 'CONFERENCE', id: '5071', leagueName: 'UEFA Europa Conference League', espnSlug: 'uefa.europa.conf', priority: 90 },
@@ -552,10 +555,11 @@ const THESPORTSDB_LEAGUE_DIRECTORY = {
     { label: 'ACB', id: '4408', leagueName: 'Spanish Liga ACB', espnSlug: '', priority: 76 },
   ],
   volleyball: [
-    { label: 'SUPERLEGA', id: '', leagueName: 'Italian SuperLega', espnSlug: '', priority: 82 },
-    { label: 'SERIE A1', id: '', leagueName: 'Italian Serie A1 Women', espnSlug: '', priority: 76 },
-    { label: 'CEV', id: '', leagueName: 'CEV Champions League', espnSlug: '', priority: 80 },
-    { label: 'VNL', id: '', leagueName: 'Volleyball Nations League', espnSlug: '', priority: 76 },
+    { label: 'SUPERLEGA', id: '4544', leagueName: 'Italian Volleyball League', espnSlug: '', priority: 82 },
+    { label: 'SERIE A1', id: '4584', leagueName: 'Italian Womens Volleyball League', espnSlug: '', priority: 76 },
+    { label: 'CEV', id: '5614', leagueName: 'CEV Challenge Cup', espnSlug: '', priority: 80 },
+    { label: 'VOLLEY EURO', id: '5613', leagueName: 'European Volleyball Championship', espnSlug: '', priority: 78 },
+    { label: 'VNL', id: '5613', leagueName: 'European Volleyball Championship', espnSlug: '', priority: 76 },
   ],
   rugby: [
     { label: '6 NAZIONI', id: '4714', leagueName: 'Six Nations Championship', espnSlug: '', priority: 88 },
@@ -575,29 +579,38 @@ const THESPORTSDB_LEAGUE_DIRECTORY = {
     { label: 'MLB', id: '4424', leagueName: 'MLB', espnSlug: 'mlb', priority: 80 },
   ],
   handball: [
-    { label: 'EHF', id: '', leagueName: 'EHF Champions League', espnSlug: '', priority: 74 },
-    { label: 'HANDBALL', id: '', leagueName: 'EHF Champions League', espnSlug: '', priority: 72 },
+    { label: 'EHF', id: '4980', leagueName: 'EHF Champions League', espnSlug: '', priority: 74 },
+    { label: 'HANDBALL', id: '4980', leagueName: 'EHF Champions League', espnSlug: '', priority: 72 },
   ],
   motorsport: [
     { label: 'F1', id: '4370', leagueName: 'Formula 1', espnSlug: '', priority: 94 },
     { label: 'FORMULA 1', id: '4370', leagueName: 'Formula 1', espnSlug: '', priority: 94 },
+    { label: 'F2', id: '4486', leagueName: 'Formula 2', espnSlug: '', priority: 82 },
     { label: 'MOTOGP', id: '4407', leagueName: 'MotoGP', espnSlug: '', priority: 92 },
     { label: 'WRC', id: '4409', leagueName: 'WRC', espnSlug: '', priority: 76 },
     { label: 'INDYCAR', id: '4373', leagueName: 'IndyCar Series', espnSlug: '', priority: 74 },
     { label: 'NASCAR', id: '4393', leagueName: 'NASCAR Cup Series', espnSlug: '', priority: 74 },
-    { label: 'SUPERBIKE', id: '', leagueName: 'Superbike World Championship', espnSlug: '', priority: 78 },
+    { label: 'SUPERBIKE', id: '5873', leagueName: 'Superbike World Championship', espnSlug: '', priority: 78 },
+    { label: 'DTM', id: '4438', leagueName: 'DTM', espnSlug: '', priority: 72 },
   ],
   tennis: [
     { label: 'ATP', id: '4464', leagueName: 'ATP World Tour', espnSlug: '', priority: 84 },
     { label: 'WTA', id: '4517', leagueName: 'WTA Tour', espnSlug: '', priority: 82 },
+    { label: 'DAVIS CUP', id: '5347', leagueName: 'Davis Cup', espnSlug: '', priority: 80 },
   ],
   golf: [
     { label: 'PGA', id: '4425', leagueName: 'PGA Tour', espnSlug: '', priority: 80 },
     { label: 'DP WORLD', id: '4426', leagueName: 'European Tour', espnSlug: '', priority: 78 },
     { label: 'LPGA', id: '4563', leagueName: 'LPGA Tour', espnSlug: '', priority: 74 },
   ],
+  cycling: [
+    { label: 'UCI', id: '4465', leagueName: 'UCI World Tour', espnSlug: '', priority: 78 },
+  ],
   mma: [
     { label: 'UFC', id: '4443', leagueName: 'UFC', espnSlug: '', priority: 84 },
+    { label: 'BELLATOR', id: '4467', leagueName: 'Bellator', espnSlug: '', priority: 78 },
+    { label: 'BOXING', id: '4445', leagueName: 'Boxing', espnSlug: '', priority: 80 },
+    { label: 'OKTAGON', id: '5702', leagueName: 'Oktagon MMA', espnSlug: '', priority: 76 },
   ],
 };
 
@@ -932,11 +945,14 @@ export function isExcludedEntertainmentOrCinema(item) {
   if (!item) return true;
   const cat = String(item.category || '');
   const title = String(item.title || '');
+  const isDedicatedSportTitle = SPORT_CHANNEL_RE.test(title) || /\b(rai\s*sport|raisport|sportitalia|supertennis|sky\s*sports?|sky\s*calcio|dazn|eurosport)\b/i.test(title);
+  // Never exclude a dedicated sports channel (e.g. Rai Sport) just because a playlist puts it in Intrattenimento/Generalisti
+  if (isDedicatedSportTitle) return false;
   // ALWAYS reject generalist TV channels by title (e.g. Rai 1/2/3, Canale 5, Italia 1, Rete 4, La7, TV8, Nove, Canale 9, 20 Mediaset, Sky Uno, Sky TG24, Lazio TV)
-  if (GENERALIST_TV_CHANNEL_RE.test(title) && !/\b(rai\s*sport|raisport|sportitalia|supertennis|sky\s*sports?|sky\s*calcio|dazn|eurosport)\b/i.test(title)) {
+  if (GENERALIST_TV_CHANNEL_RE.test(title)) {
     return true;
   }
-  if (GENERALIST_TV_CHANNEL_RE.test(cat) && !/\b(sport|sports|calcio|dazn|eurosport)\b/i.test(title)) {
+  if (GENERALIST_TV_CHANNEL_RE.test(cat)) {
     return true;
   }
   if (CINEMA_ENTERTAINMENT_RE.test(cat)) {
@@ -1102,7 +1118,12 @@ export function detectCompetition(text = '', sportSlug = '') {
     case 'afl':
       return /\bafl\b/i.test(text) ? 'AFL' : '';
     case 'mma':
-      return /\bufc\b/i.test(text) ? 'UFC' : '';
+      if (/\bufc\b/i.test(text)) return 'UFC';
+      if (/bellator/i.test(text)) return 'BELLATOR';
+      if (/\bpfl\b/i.test(text)) return 'PFL';
+      if (/oktagon/i.test(text)) return 'OKTAGON MMA';
+      if (/boxe|boxing|pugilato/i.test(text)) return 'BOXING';
+      return '';
     case 'football':
       return runRules(FOOTBALL_COMPETITION_RULES);
     case 'swimming':
@@ -1117,10 +1138,13 @@ export function detectCompetition(text = '', sportSlug = '') {
 const LEADING_PREFIX_RE =
   /^\s*(?:diretta|live|in\s+diretta|calcio|basket|pallacanestro|volley|pallavolo|rugby|hockey|baseball|handball|pallamano|tennis|golf|sport|serie\s*a\s*(?:enilive|tim|unipolsai|basket|calcio|femminile)?|serie\s*a1(?:\s*tigot[aà]|\s*femminile|\s*volley)?|serie\s*b(?:kt)?|serie\s*c(?:\s*now)?|superlega(?:\s*credem\s*banca)?|lba(?:\s*serie\s*a)?|uefa\s*champions\s*league|champions\s*league|uefa\s*europa\s*league|europa\s*league|conference\s*league|premier\s*league|efl\s*championship|championship|la\s*liga(?:\s*ea\s*sports)?|laliga(?:\s*2)?|2\.\s*bundesliga|bundesliga|ligue\s*[12]|eredivisie|coppa\s*italia(?:\s*frecciarossa)?|supercoppa(?:\s*italiana)?|fa\s*cup|carabao\s*cup|copa\s*del\s*rey|dfb\s*pokal|coupe\s*de\s*france|nba|wnba|eurolega|euroleague|eurocup|liga\s*endesa|acb|cev\s*champions\s*league|vnl|plusliga|sei\s*nazioni|six\s*nations|urc|top\s*14|nhl|nfl|mlb|dazn(?:\s*\d+)?|sky\s*sport(?:\s*(?:uno|calcio|arena|max|action|nba|tennis|f1|motogp|golf|24|25[1-9]))?|sky\s*calcio(?:\s*\d+)?|prime\s*video(?:\s*sport)?|eurosport(?:\s*\d+)?|rai\s*sport(?:\s*\+?\s*hd)?)\s*(?:[:|]|[-–—]\s+)/i;
 
+const TRAILING_COMP_SUFFIX_RE =
+  /\s*(?:[,|·•\-–—]\s*|\s+)(?:serie\s*a\s*(?:enilive|tim|unipolsai|basket|calcio|femminile)?|serie\s*a1(?:\s*tigot[aà]|\s*femminile|\s*volley)?|serie\s*b(?:kt)?|serie\s*c(?:\s*now)?|superlega(?:\s*credem\s*banca)?|lba(?:\s*serie\s*a)?|uefa\s*champions\s*league|champions\s*league|uefa\s*europa\s*league|europa\s*league|conference\s*league|premier\s*league|efl\s*championship|championship|la\s*liga(?:\s*ea\s*sports)?|laliga(?:\s*2)?|2\.\s*bundesliga|bundesliga|ligue\s*[12]|eredivisie|pro\s*league|coppa\s*italia(?:\s*frecciarossa)?|supercoppa(?:\s*italiana)?|fa\s*cup|carabao\s*cup|copa\s*del\s*rey|dfb\s*pokal|coupe\s*de\s*france|nba|wnba|eurolega|euroleague|eurocup|liga\s*endesa|acb|cev\s*champions\s*league|vnl|sei\s*nazioni|six\s*nations|urc|top\s*14|nhl|nfl|mlb|mls|diretta|live|hd|4k|fhd|uhd|replica|differita|giornata\s*\d+|\d+[ª°]?\s*giornata)\s*$/i;
+
 function cleanMatchTeamToken(raw) {
   let out = String(raw || '').trim();
   for (let i = 0; i < 3; i++) {
-    const next = out.replace(LEADING_PREFIX_RE, '').trim();
+    const next = out.replace(LEADING_PREFIX_RE, '').replace(TRAILING_COMP_SUFFIX_RE, '').trim();
     if (next === out) break;
     out = next;
   }
@@ -1133,7 +1157,7 @@ function cleanMatchTeamToken(raw) {
 
 // Reject any hyphenated left/right segment that is a sport, competition, broadcaster, show, session, or episode (NEVER a team!)
 const NON_TEAM_SIDE_RE =
-  /\b(diretta|live|studio|prepartita|postpartita|pre[\s-]*partita|post[\s-]*partita|speciale|rubrica|canale|sport|sports|calcio|football|soccer|basket|basketball|pallacanestro|volley|volleyball|pallavolo|rugby|hockey|baseball|handball|pallamano|tennis|golf|ciclismo|cycling|motogp|moto\s*[23e]|formula\s*[123e]|\bf1\b|superbike|\bsbk\b|rally|\bwrc\b|indycar|nascar|motori|sci|ski|skiing|slalom|gigante|discesa|biathlon|snowboard|pattinaggio|curling|nuoto|tuffi|atletica|scherma|ginnastica|canottaggio|vela|boxe|pugilato|\bufc\b|\bmma\b|wrestling|\bwwe\b|snooker|darts|padel|olimpiadi|olympics|tg\s*sport|\btg\b|news|notiziario|rassegna|giornata|turno|round|week|day\s*\d+|gara\s*\d*|qualifiche|prove\s*libere|sprint|warm\s*up|tappa|cronometro|quarti|semifinale|finale|playoff|playout|edizione|puntata|episodio|stagione|\bep\.?\s*\d+|\bs\d+e\d+|parte\s*\d+|anteprima|sintesi|highlights|replica|repliche|replay|differita|conferenza|intervista|storia|storie|racconti|documentario|docufilm|magazine|paddock|show|bordocam|calciomercato|mercato|pagelle|classifica|originale|cerimonia|serie\s*[abc]\d?|champions|europa\s*league|conference|premier\s*league|bundesliga|laliga|la\s*liga|ligue\s*[12]|eredivisie|coppa|supercoppa|mondiali|europei|gran\s*premio|\bgp\b|masters|open|tour|trophy|superlega|eurolega|euroleague|eurocup|giro\s*d|vuelta|\batp\b|\bwta\b|\bpga\b|\bnba\b|\bnfl\b|\bnhl\b|\bmlb\b|dazn|sky\s*sport|sky\s*calcio|sky\b|eurosport|rai\s*sport|rai\s*[123]|como\s*tv|prime\s*video|sportitalia|supertennis|mediaset|now\s*sport|programmazione|nessuna\s+programmazione|multiplex|simulcast|diretta\s*gol|zona\s*gol)\b/i;
+  /\b(memory|memorie|amarcord|archivio|leggend[ae]|eroi|dribbling|domenica\s*sportiva|novantesimo|pressing|diretta|live|studio|prepartita|postpartita|pre[\s-]*partita|post[\s-]*partita|speciale|rubrica|canale|sport|sports|calcio|football|soccer|basket|basketball|pallacanestro|volley|volleyball|pallavolo|rugby|hockey|baseball|handball|pallamano|tennis|golf|ciclismo|cycling|motogp|moto\s*[23e]|formula\s*[123e]|\bf1\b|superbike|\bsbk\b|rally|\bwrc\b|indycar|nascar|motori|sci|ski|skiing|slalom|gigante|discesa|biathlon|snowboard|pattinaggio|curling|nuoto|tuffi|atletica|scherma|ginnastica|canottaggio|vela|boxe|pugilato|\bufc\b|\bmma\b|wrestling|\bwwe\b|snooker|darts|padel|olimpiadi|olympics|tg\s*sport|\btg\b|news|notiziario|rassegna|giornata|turno|round|week|day\s*\d+|gara\s*\d*|qualifiche|prove\s*libere|sprint|warm\s*up|tappa|cronometro|quarti|semifinale|finale|playoff|playout|edizione|puntata|episodio|stagione|\bep\.?\s*\d+|\bs\d+e\d+|parte\s*\d+|anteprima|sintesi|highlights|replica|repliche|replay|differita|conferenza|intervista|storia|storie|racconti|documentario|docufilm|magazine|paddock|show|bordocam|calciomercato|mercato|pagelle|classifica|originale|cerimonia|serie\s*[abc]\d?|champions|championship|europa\s*league|conference|premier\s*league|bundesliga|laliga|la\s*liga|ligue\s*[12]|eredivisie|coppa|supercoppa|mondiali|europei|gran\s*premio|\bgp\b|masters|open|tour|trophy|superlega|eurolega|euroleague|eurocup|giro\s*d|vuelta|\batp\b|\bwta\b|\bpga\b|\bnba\b|\bnfl\b|\bnhl\b|\bmlb\b|dazn|sky\s*sport|sky\s*calcio|sky\b|eurosport|rai\s*sport|raisport|rai\s*[123]|como\s*tv|prime\s*video|sportitalia|supertennis|mediaset|now\s*sport|canale\s*5|italia\s*1|tv\s*8|tv8|nove|la\s*7|dmax|cielo|programmazione|nessuna\s+programmazione|multiplex|simulcast|diretta\s*gol|zona\s*gol)\b/i;
 
 // Real club names that legitimately start with an article/preposition
 const ALLOWED_ARTICLE_CLUB_RE =
@@ -1167,16 +1191,23 @@ function isPlausibleTeamSide(side) {
   return true;
 }
 
-function parseMatchTeamsOnly(rawText = '') {
+function normalizeChannelForRejection(channelName = '') {
+  return normalizeTeamKey(channelName)
+    .replace(/\b(?:hd|fhd|uhd|4k|sd|it|ita|plus|tv|live|channel|canale|ch)\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function parseMatchTeamsOnly(rawText = '', channelName = '') {
   let stripped = String(rawText || '')
     .replace(/\[[^\]]*\]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
   if (!stripped) return null;
 
-  // Reject outright if the raw text is clearly a non-team sport or studio/magazine show
+  // Reject outright if the raw text is clearly a non-team sport or studio/magazine/archive show
   if (
-    /\b(motogp|moto\s*[23e]|formula\s*[123e]|\bf1\b|superbike|\bsbk\b|gran\s*premio|qualifiche|prove\s*libere|sci\s*alpino|slalom|biathlon|ciclismo|giro\s*d['’]?italia|tour\s*de\s*france|vuelta|golf|pga\s*tour|nuoto|atletica|calciomercato|bordocam|highlights|sintesi|conferenza|intervista|paddock|documentario|docufilm|magazine|rubrica|notiziario|rassegna|tg\s*sport|sky\s*sport\s*24|diretta\s*gol|zona\s*gol|studio\s*sport|l['’]originale|speciale\s+|episodio\s*\d|puntata\s*\d|stagione\s*\d)\b/i.test(
+    /\b(memory|memorie|amarcord|archivio|motogp|moto\s*[23e]|formula\s*[123e]|\bf1\b|superbike|\bsbk\b|gran\s*premio|qualifiche|prove\s*libere|sci\s*alpino|slalom|biathlon|ciclismo|giro\s*d['’]?italia|tour\s*de\s*france|vuelta|golf|pga\s*tour|nuoto|atletica|calciomercato|bordocam|highlights|sintesi|conferenza|intervista|paddock|documentario|docufilm|magazine|rubrica|notiziario|rassegna|tg\s*sport|sky\s*sport\s*24|diretta\s*gol|zona\s*gol|studio\s*sport|l['’]originale|speciale\s+|episodio\s*\d|puntata\s*\d|stagione\s*\d)\b/i.test(
       stripped
     )
   ) {
@@ -1216,6 +1247,16 @@ function parseMatchTeamsOnly(rawText = '') {
   const away = cleanMatchTeamToken(sepMatch[2]);
   if (!isPlausibleTeamSide(home) || !isPlausibleTeamSide(away)) return null;
   if (home.toLowerCase() === away.toLowerCase()) return null;
+
+  // Reject if either side matches or contains the channel name (e.g. "Memory - Rai Sport")
+  const normCh = normalizeChannelForRejection(channelName);
+  if (normCh.length >= 4) {
+    const hNorm = normalizeTeamKey(home);
+    const aNorm = normalizeTeamKey(away);
+    if (hNorm === normCh || aNorm === normCh || hNorm.includes(normCh) || aNorm.includes(normCh)) {
+      return null;
+    }
+  }
   return { homeTeam: home, awayTeam: away };
 }
 
@@ -1228,7 +1269,7 @@ export function parseSportMatchFromText(programTitle = '', channelName = '', cat
   let sportSlug = detectSportSlug(programTitle);
   if (NON_TEAM_SPORT_SLUGS.has(sportSlug)) return null;
 
-  const teams = parseMatchTeamsOnly(programTitle) || parseMatchTeamsOnly(channelName);
+  const teams = parseMatchTeamsOnly(programTitle, channelName) || parseMatchTeamsOnly(channelName, channelName);
   if (!teams) return null;
 
   const broadcaster = detectBroadcaster(channelName, categoryName, programTitle);
@@ -1315,29 +1356,67 @@ export function instantCompetitionBadges(competitionLabel = '', broadcaster = 'O
     return { light: cachedLeague.light || '', dark: cachedLeague.dark || '' };
   }
 
-  // Basketball ONLY
+  // Basketball ONLY (live-verified HTTP 200 URLs)
   if (s === 'basketball') {
     if (upper.includes('WNBA')) return { light: 'https://a.espncdn.com/i/teamlogos/leagues/500/wnba.png', dark: 'https://a.espncdn.com/i/teamlogos/leagues/500/wnba.png' };
     if (upper.includes('NBA')) return { light: 'https://a.espncdn.com/i/teamlogos/leagues/500/nba.png', dark: 'https://a.espncdn.com/i/teamlogos/leagues/500/nba.png' };
+    if (upper.includes('EUROLEGA') || upper.includes('EUROLEAGUE')) return { light: 'https://r2.thesportsdb.com/images/media/league/badge/7xjtuy1554397263.png', dark: 'https://r2.thesportsdb.com/images/media/league/badge/7xjtuy1554397263.png' };
+    if (upper.includes('EUROCUP')) return { light: 'https://r2.thesportsdb.com/images/media/league/badge/w54nor1554757326.png', dark: 'https://r2.thesportsdb.com/images/media/league/badge/w54nor1554757326.png' };
+    if (upper.includes('LBA') || upper.includes('SERIE A')) return { light: 'https://r2.thesportsdb.com/images/media/league/badge/zenfi61667129026.png', dark: 'https://r2.thesportsdb.com/images/media/league/badge/zenfi61667129026.png' };
+    if (upper.includes('ACB') || upper.includes('ENDESA')) return { light: 'https://r2.thesportsdb.com/images/media/league/badge/4n3h6z1572778356.png', dark: 'https://r2.thesportsdb.com/images/media/league/badge/4n3h6z1572778356.png' };
     return { light: '', dark: '' };
   }
 
-  // Golf ONLY
+  // Volleyball ONLY (live-verified HTTP 200 URLs)
+  if (s === 'volleyball') {
+    if (upper.includes('SERIE A1')) return { light: 'https://r2.thesportsdb.com/images/media/league/badge/y0k0rw1555615564.png', dark: 'https://r2.thesportsdb.com/images/media/league/badge/y0k0rw1555615564.png' };
+    if (upper.includes('CEV')) return { light: 'https://r2.thesportsdb.com/images/media/league/badge/9rc3jm1746458666.png', dark: 'https://r2.thesportsdb.com/images/media/league/badge/9rc3jm1746458666.png' };
+    if (upper.includes('EURO') || upper.includes('VNL')) return { light: 'https://r2.thesportsdb.com/images/media/league/badge/osy9q41746710845.png', dark: 'https://r2.thesportsdb.com/images/media/league/badge/osy9q41746710845.png' };
+    if (upper.includes('SUPERLEGA') || upper.includes('VOLLEY')) return { light: 'https://r2.thesportsdb.com/images/media/league/badge/vydgs81785498499.png', dark: 'https://r2.thesportsdb.com/images/media/league/badge/vydgs81785498499.png' };
+    return { light: '', dark: '' };
+  }
+
+  // Rugby ONLY (Nations Championship intentionally empty -> falls back to channel logo, NEVER Champions League)
+  if (s === 'rugby') {
+    if (upper.includes('NATIONS CHAMPIONSHIP')) return { light: '', dark: '' };
+    if (upper.includes('6 NAZIONI') || upper.includes('SIX NATIONS')) return { light: 'https://r2.thesportsdb.com/images/media/league/badge/7h1wr91738670253.png', dark: 'https://r2.thesportsdb.com/images/media/league/badge/7h1wr91738670253.png' };
+    if (upper.includes('URC')) return { light: 'https://r2.thesportsdb.com/images/media/league/badge/o6dhfo1716481482.png', dark: 'https://r2.thesportsdb.com/images/media/league/badge/o6dhfo1716481482.png' };
+    if (upper.includes('TOP 14')) return { light: 'https://r2.thesportsdb.com/images/media/league/badge/xrsqtw1452903237.png', dark: 'https://r2.thesportsdb.com/images/media/league/badge/xrsqtw1452903237.png' };
+    if (upper.includes('PREMIERSHIP')) return { light: 'https://r2.thesportsdb.com/images/media/league/badge/r59qxy1755025703.png', dark: 'https://r2.thesportsdb.com/images/media/league/badge/r59qxy1755025703.png' };
+    if (upper.includes('CHAMPIONS')) return { light: 'https://r2.thesportsdb.com/images/media/league/badge/kohne11716546580.png', dark: 'https://r2.thesportsdb.com/images/media/league/badge/kohne11716546580.png' };
+    return { light: '', dark: '' };
+  }
+
+  // Handball ONLY
+  if (s === 'handball') {
+    if (upper.includes('EHF') || upper.includes('HANDBALL')) return { light: 'https://r2.thesportsdb.com/images/media/league/badge/px6tl61704207123.png', dark: 'https://r2.thesportsdb.com/images/media/league/badge/px6tl61704207123.png' };
+    return { light: '', dark: '' };
+  }
+
+  // Golf ONLY (live-verified HTTP 200 URLs)
   if (s === 'golf') {
     if (upper.includes('LPGA')) return { light: 'https://a.espncdn.com/i/teamlogos/leagues/500/lpga.png', dark: 'https://a.espncdn.com/i/teamlogos/leagues/500/lpga.png' };
-    if (upper.includes('LIV GOLF')) return { light: 'https://a.espncdn.com/i/teamlogos/leagues/500/liv.png', dark: 'https://a.espncdn.com/i/teamlogos/leagues/500/liv.png' };
-    if (upper.includes('DP WORLD') || upper.includes('EUROPEAN TOUR')) return { light: 'https://a.espncdn.com/i/teamlogos/leagues/500/eur.png', dark: 'https://a.espncdn.com/i/teamlogos/leagues/500/eur.png' };
+    if (upper.includes('LIV GOLF')) return { light: 'https://a.espncdn.com/i/teamlogos/leagues/500/livgolf.png', dark: 'https://a.espncdn.com/i/teamlogos/leagues/500-dark/livgolf.png' };
+    if (upper.includes('DP WORLD') || upper.includes('EUROPEAN TOUR')) return { light: 'https://r2.thesportsdb.com/images/media/league/badge/3cj95h1778512316.png', dark: 'https://r2.thesportsdb.com/images/media/league/badge/3cj95h1778512316.png' };
     if (upper.includes('PGA') || upper.includes('MASTERS') || upper.includes('RYDER') || upper.includes('THE OPEN')) {
-      return { light: 'https://a.espncdn.com/i/teamlogos/leagues/500/pga.png', dark: 'https://a.espncdn.com/i/teamlogos/leagues/500/pga.png' };
+      return { light: 'https://a.espncdn.com/i/teamlogos/leagues/500/pgatour.png', dark: 'https://a.espncdn.com/i/teamlogos/leagues/500-dark/pgatour.png' };
     }
     return { light: '', dark: '' };
   }
 
-  // Tennis ONLY
+  // Tennis ONLY (live-verified HTTP 200 URLs)
   if (s === 'tennis') {
-    if (upper.includes('WTA')) return { light: 'https://a.espncdn.com/i/teamlogos/leagues/500/wta.png', dark: 'https://a.espncdn.com/i/teamlogos/leagues/500/wta.png' };
-    if (upper.includes('ATP')) return { light: 'https://a.espncdn.com/i/teamlogos/leagues/500/atp.png', dark: 'https://a.espncdn.com/i/teamlogos/leagues/500/atp.png' };
+    if (upper.includes('DAVIS')) return { light: 'https://r2.thesportsdb.com/images/media/league/badge/i0qscy1672325773.png', dark: 'https://r2.thesportsdb.com/images/media/league/badge/i0qscy1672325773.png' };
+    if (upper.includes('WTA')) return { light: 'https://r2.thesportsdb.com/images/media/league/badge/bddhun1768230678.png', dark: 'https://r2.thesportsdb.com/images/media/league/badge/bddhun1768230678.png' };
+    if (upper.includes('ATP') || upper.includes('WIMBLEDON') || upper.includes('ROLAND GARROS') || upper.includes('AUSTRALIAN OPEN') || upper.includes('US OPEN')) {
+      return { light: 'https://r2.thesportsdb.com/images/media/league/badge/q7aej51769857150.png', dark: 'https://r2.thesportsdb.com/images/media/league/badge/q7aej51769857150.png' };
+    }
     return { light: '', dark: '' };
+  }
+
+  // Cycling ONLY
+  if (s === 'cycling') {
+    return { light: 'https://r2.thesportsdb.com/images/media/league/badge/igahc11535183469.png', dark: 'https://r2.thesportsdb.com/images/media/league/badge/igahc11535183469.png' };
   }
 
   // American Sports & Hockey ONLY
@@ -1357,26 +1436,37 @@ export function instantCompetitionBadges(competitionLabel = '', broadcaster = 'O
       : { light: '', dark: '' };
   }
 
-  // Motorsport ONLY (NEVER show F1 logo for MotoGP / Superbike / Rally!)
+  // Motorsport ONLY (live-verified HTTP 200 URLs; NEVER show F1 logo for MotoGP / Superbike / Rally!)
   if (s === 'motorsport' || s === 'formula-1') {
     if (upper === 'F1' || upper.includes('FORMULA 1')) return { light: 'https://a.espncdn.com/i/teamlogos/leagues/500/f1.png', dark: 'https://a.espncdn.com/i/teamlogos/leagues/500/f1.png' };
-    if (upper.includes('NASCAR')) return { light: 'https://a.espncdn.com/i/teamlogos/leagues/500/nascar.png', dark: 'https://a.espncdn.com/i/teamlogos/leagues/500/nascar.png' };
-    if (upper.includes('INDYCAR')) return { light: 'https://a.espncdn.com/i/teamlogos/leagues/500/irl.png', dark: 'https://a.espncdn.com/i/teamlogos/leagues/500/irl.png' };
+    if (upper === 'F2' || upper.includes('FORMULA 2')) return { light: 'https://r2.thesportsdb.com/images/media/league/badge/6pfj0e1768918080.png', dark: 'https://r2.thesportsdb.com/images/media/league/badge/6pfj0e1768918080.png' };
+    if (upper.includes('MOTOGP')) return { light: 'https://r2.thesportsdb.com/images/media/league/badge/gg3c201768486075.png', dark: 'https://r2.thesportsdb.com/images/media/league/badge/gg3c201768486075.png' };
+    if (upper.includes('SUPERBIKE') || upper.includes('SBK')) return { light: 'https://r2.thesportsdb.com/images/media/league/badge/1adg221775893214.png', dark: 'https://r2.thesportsdb.com/images/media/league/badge/1adg221775893214.png' };
+    if (upper.includes('WRC') || upper.includes('RALLY')) return { light: 'https://r2.thesportsdb.com/images/media/league/badge/xj0p1n1534589660.png', dark: 'https://r2.thesportsdb.com/images/media/league/badge/xj0p1n1534589660.png' };
+    if (upper.includes('NASCAR')) return { light: 'https://r2.thesportsdb.com/images/media/league/badge/spqryk1581101437.png', dark: 'https://r2.thesportsdb.com/images/media/league/badge/spqryk1581101437.png' };
+    if (upper.includes('INDYCAR')) return { light: 'https://a.espncdn.com/i/espn/teamlogos/500/indycar_series.png', dark: 'https://a.espncdn.com/i/espn/teamlogos/500/indycar_series.png' };
+    if (upper.includes('DTM')) return { light: 'https://r2.thesportsdb.com/images/media/league/badge/35fmui1790517422.png', dark: 'https://r2.thesportsdb.com/images/media/league/badge/35fmui1790517422.png' };
     return { light: '', dark: '' };
   }
 
-  // Combat ONLY
+  // Combat ONLY (live-verified HTTP 200 URLs)
   if (s === 'mma') {
-    return upper.includes('UFC')
-      ? { light: 'https://a.espncdn.com/i/teamlogos/leagues/500/ufc.png', dark: 'https://a.espncdn.com/i/teamlogos/leagues/500/ufc.png' }
-      : { light: '', dark: '' };
+    if (upper.includes('UFC')) return { light: 'https://a.espncdn.com/i/teamlogos/leagues/500/ufc.png', dark: 'https://a.espncdn.com/i/teamlogos/leagues/500/ufc.png' };
+    if (upper.includes('PFL')) return { light: 'https://a.espncdn.com/i/teamlogos/leagues/500/pfl.png', dark: 'https://a.espncdn.com/i/teamlogos/leagues/500/pfl.png' };
+    if (upper.includes('BELLATOR')) return { light: 'https://r2.thesportsdb.com/images/media/league/badge/jky7bu1534579838.png', dark: 'https://r2.thesportsdb.com/images/media/league/badge/jky7bu1534579838.png' };
+    if (upper.includes('OKTAGON')) return { light: 'https://r2.thesportsdb.com/images/media/league/badge/4fqdkd1759141220.png', dark: 'https://r2.thesportsdb.com/images/media/league/badge/4fqdkd1759141220.png' };
+    if (upper.includes('BOXING')) return { light: 'https://r2.thesportsdb.com/images/media/league/badge/n1cbms1796722370.png', dark: 'https://r2.thesportsdb.com/images/media/league/badge/n1cbms1796722370.png' };
+    return { light: '', dark: '' };
   }
 
-  // Football ONLY (verified high-res ESPN CDN badges; Serie A/B/Coppa/Eredivisie/Pro League resolved live from TheSportsDB)
+  // Football ONLY (verified high-res CDN badges; modern crystal-A Serie A, Serie B, Coppa Italia)
   if (s !== 'football') return { light: '', dark: '' };
 
+  if (upper.includes('SERIE A')) return { light: 'https://r2.thesportsdb.com/images/media/league/badge/67q3q21679951383.png', dark: 'https://r2.thesportsdb.com/images/media/league/badge/67q3q21679951383.png' };
+  if (upper.includes('SERIE B')) return { light: 'https://r2.thesportsdb.com/images/media/league/badge/uf5kph1598011132.png', dark: 'https://r2.thesportsdb.com/images/media/league/badge/uf5kph1598011132.png' };
+  if (upper.includes('COPPA ITALIA')) return { light: 'https://r2.thesportsdb.com/images/media/league/badge/hrm1vo1692679408.png', dark: 'https://r2.thesportsdb.com/images/media/league/badge/hrm1vo1692679408.png' };
   if (upper.includes('PREMIER')) return { light: 'https://a.espncdn.com/i/leaguelogos/soccer/500/23.png', dark: 'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/23.png' };
-  if (upper.includes('CHAMPIONS')) return { light: 'https://a.espncdn.com/i/leaguelogos/soccer/500/2.png', dark: 'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/2.png' };
+  if (upper.includes('CHAMPIONS') && !upper.includes('CHAMPIONSHIP')) return { light: 'https://a.espncdn.com/i/leaguelogos/soccer/500/2.png', dark: 'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/2.png' };
   if (upper.includes('LALIGA') && !upper.includes('LALIGA 2')) return { light: 'https://a.espncdn.com/i/leaguelogos/soccer/500/15.png', dark: 'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/15.png' };
   if (upper.includes('BUNDESLIGA') && !upper.includes('2.') && !upper.includes('AUSTRIAN')) return { light: 'https://a.espncdn.com/i/leaguelogos/soccer/500/10.png', dark: 'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/10.png' };
   if (upper.includes('LIGUE 1')) return { light: 'https://a.espncdn.com/i/leaguelogos/soccer/500/9.png', dark: 'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/9.png' };
@@ -2223,7 +2313,10 @@ async function ensureEspnLeagueRosterLoaded(sportPath, slug, sportSlug = 'footba
       const json = await resp.json();
       const leagueNode = json?.sports?.[0]?.leagues?.[0];
       const leagueName = officialLeagueName || String(leagueNode?.name || '').trim();
-      const espnLeagueLogo = (Array.isArray(leagueNode?.logos) && leagueNode.logos[0]?.href) || '';
+      const rawEspnLeagueLogo = (Array.isArray(leagueNode?.logos) && leagueNode.logos[0]?.href) || '';
+      const espnLeagueLogo = /\/leaguelogos\/soccer\/500(?:-dark)?\/12\.png/i.test(rawEspnLeagueLogo)
+        ? 'https://r2.thesportsdb.com/images/media/league/badge/67q3q21679951383.png'
+        : rawEspnLeagueLogo;
       const leagueLogo = officialLeagueLogo || espnLeagueLogo;
       const teams = Array.isArray(leagueNode?.teams) ? leagueNode.teams : [];
 
@@ -2401,22 +2494,11 @@ async function resolveTeamArtworkOnDemand(teamName, competitionLabel = '', sport
 
   const p = (async () => {
     try {
-      // 1) PRIMARY: TheSportsDB league-wide roster (`search_all_teams.php?l=...`) if competition matches
-      const dirEntry = resolveTheSportsDbDirectoryEntry(competitionLabel, sportSlug);
-      if (dirEntry?.leagueName) {
-        await ensureTheSportsDbLeagueRosterLoaded(sportSlug, dirEntry.leagueName, dirEntry.id);
-        const rosterHit = lookupCachedTeamRecord(teamName, sportSlug);
-        if (rosterHit && rosterHit.logo) return rosterHit;
-      }
-
-      // 2) PRIMARY: TheSportsDB direct worldwide team search (`searchteams.php?t=...`) with strict strSport check!
-      const directTsdb = await searchTeamViaTheSportsDb(teamName, sportSlug);
-      if (directTsdb && directTsdb.logo) return directTsdb;
-
-      // 3) SECONDARY FALLBACK: Zero-quota ESPN league directories strictly for THAT exact sport
+      // 1) PRIMARY (Full-Roster, Zero-Quota): ESPN league directories strictly for THAT exact sport
+      //    (returns ALL 20-30 clubs per division with ZERO 10-team truncation and ZERO HTTP 429)
       const espnQueue = preferredEspnLeaguesForCard(competitionLabel, sportSlug);
       const BATCH = 4;
-      for (let i = 0; i < Math.min(espnQueue.length, 12); i += BATCH) {
+      for (let i = 0; i < Math.min(espnQueue.length, 16); i += BATCH) {
         const chunk = espnQueue.slice(i, i + BATCH).filter((l) => !loadedEspnRosters.has(`${l.sportPath}/${l.slug}`));
         if (chunk.length > 0) {
           await Promise.all(
@@ -2426,6 +2508,17 @@ async function resolveTeamArtworkOnDemand(teamName, competitionLabel = '', sport
         const hit = lookupCachedTeamRecord(teamName, sportSlug);
         if (hit && hit.logo) return hit;
       }
+
+      // 2) WORLDWIDE FALLBACK: TheSportsDB league roster & direct worldwide search (`searchteams.php?t=...`)
+      const dirEntry = resolveTheSportsDbDirectoryEntry(competitionLabel, sportSlug);
+      if (dirEntry?.leagueName) {
+        await ensureTheSportsDbLeagueRosterLoaded(sportSlug, dirEntry.leagueName, dirEntry.id);
+        const rosterHit = lookupCachedTeamRecord(teamName, sportSlug);
+        if (rosterHit && rosterHit.logo) return rosterHit;
+      }
+
+      const directTsdb = await searchTeamViaTheSportsDb(teamName, sportSlug);
+      if (directTsdb && directTsdb.logo) return directTsdb;
 
       // STRICT ZERO CROSS-SPORT FALLBACK: if team not found in THAT exact sport, return null!
       return null;
