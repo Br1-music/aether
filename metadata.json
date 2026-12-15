@@ -1,6 +1,0 @@
-{
-  "name": "Aether",
-  "description": "Modern IPTV media player for Android & Android TV with native M3U/M3U8, Xtream Codes API, XMLTV EPG, Room persistence, and Media3 ExoPlayer.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}
