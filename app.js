@@ -817,13 +817,101 @@ async function prefetchHomeShortEpg() {
     return true;
   };
 
-  // 1a) Explicitly prioritize ALL Sky Sport 251–259 channels so active programs vs standby state update immediately
-  let sky25xCount = 0;
-  for (let i = 0; i < state.catalog.live.length && sky25xCount < 24; i++) {
+  // 1a) Explicitly prioritize ALL Sky Sport 251–259 channels (highest quality first) so active programs update immediately
+  const skyQualityRank = (title) => {
+    const up = String(title || '').toUpperCase();
+    if (/\b4K\b|\bUHD\b/.test(up)) return 4;
+    if (/\bFHD\b|\b1080/.test(up)) return 3;
+    if (/\bHD\b|\b720/.test(up)) return 2;
+    return 1;
+  };
+  const sky25xCandidates = [];
+  for (let i = 0; i < state.catalog.live.length; i++) {
     const ch = state.catalog.live[i];
-    if (parseSkySport25xChannel(ch) && pushCandidate(ch)) {
-      sky25xCount++;
+    if (parseSkySport25xChannel(ch)) sky25xCandidates.push(ch);
+  }
+  sky25xCandidates.sort((a, b) => skyQualityRank(b.title) - skyQualityRank(a.title));
+  for (let i = 0; i < sky25xCandidates.length; i++) {
+    pushCandidate(sky25xCandidates[i]);
+  }
+
+  // Helper to strip codec/resolution tags so unique networks are prefetched before mirror copies
+  const baseNetKey = (title) => String(title || '')
+    .toLowerCase()
+    .replace(/\b(?:hd|fhd|uhd|4k|sd|hevc|h\.?265|raw|it|ita|vip|backup|bak)\b/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+
+  // 1b) Prioritize ITALIAN generalist FTA channels (Mediaset Canale 5/Italia 1/2/Rete 4/20 Mediaset, Rai 1-5, TV8, Nove, La7, Cielo, DMAX, Focus, Real Time)
+  // BEFORE international FTA channels so UK/DE/FR networks never crowd out live Italian FTA sport (e.g. Coppa Italia on Mediaset)!
+  const ITALIAN_FTA_PRIORITY_RE =
+    /\b(canale\s*5|canale\s*20|20\s*mediaset|mediaset\s*20|mediaset\s*extra|italia\s*[12]|italia\s*due|rete\s*4|rai\s*[12345]|rai\s*uno|rai\s*due|rai\s*tre|tv\s*8|tv8|nove|canale\s*9|la\s*7|la7d?|cielo|dmax|focus|real\s*time|rsi\s*la\s*[12])\b/i;
+  const MAJOR_SPORT_PRIORITY_RE =
+    /\b(dazn|sky\s*sport|sky\s*calcio|eurosport|rai\s*sport|raisport|sportitalia|supertennis|prime\s*video|como\s*tv|apple\s*tv)\b/i;
+
+  const seenItFtaBase = new Set();
+  const itFtaMirrors = [];
+  const intlFtaUnique = [];
+  const seenIntlFtaBase = new Set();
+  const intlFtaMirrors = [];
+
+  for (let i = 0; i < state.catalog.live.length; i++) {
+    const ch = state.catalog.live[i];
+    if (!isSportsChannel(ch) && isFreeToAirChannel(ch)) {
+      const k = baseNetKey(ch.title);
+      if (ITALIAN_FTA_PRIORITY_RE.test(ch.title)) {
+        if (k && !seenItFtaBase.has(k)) {
+          seenItFtaBase.add(k);
+          pushCandidate(ch);
+        } else {
+          itFtaMirrors.push(ch);
+        }
+      } else {
+        if (k && !seenIntlFtaBase.has(k)) {
+          seenIntlFtaBase.add(k);
+          intlFtaUnique.push(ch);
+        } else {
+          intlFtaMirrors.push(ch);
+        }
+      }
     }
+  }
+  for (let i = 0; i < itFtaMirrors.length; i++) {
+    pushCandidate(itFtaMirrors[i]);
+  }
+
+  // 2) ALL unique Sports channels first (Italian/major sports networks before distant feeds), then mirrors (uncapped up to 1200)
+  const seenSportBase = new Set();
+  const secondarySports = [];
+  const sportMirrors = [];
+  let sportCount = 0;
+  for (let i = 0; i < state.catalog.live.length && sportCount < 1200; i++) {
+    const ch = state.catalog.live[i];
+    if (isSportsChannel(ch)) {
+      const k = baseNetKey(ch.title);
+      if (k && !seenSportBase.has(k)) {
+        seenSportBase.add(k);
+        if (MAJOR_SPORT_PRIORITY_RE.test(`${ch.title} ${ch.category || ''}`)) {
+          if (pushCandidate(ch)) sportCount++;
+        } else {
+          secondarySports.push(ch);
+        }
+      } else {
+        sportMirrors.push(ch);
+      }
+    }
+  }
+  for (let i = 0; i < secondarySports.length && sportCount < 1200; i++) {
+    if (pushCandidate(secondarySports[i])) sportCount++;
+  }
+  for (let i = 0; i < intlFtaUnique.length && i < 120; i++) {
+    pushCandidate(intlFtaUnique[i]);
+  }
+  for (let i = 0; i < sportMirrors.length && sportCount < 1400; i++) {
+    if (pushCandidate(sportMirrors[i])) sportCount++;
+  }
+  for (let i = 0; i < intlFtaMirrors.length && i < 60; i++) {
+    pushCandidate(intlFtaMirrors[i]);
   }
 
   let leadingCount = 0;
@@ -833,23 +921,6 @@ async function prefetchHomeShortEpg() {
     if (!seenCats.has(ch.category) || leadingCount < 4) {
       seenCats.add(ch.category);
       if (pushCandidate(ch)) leadingCount++;
-    }
-  }
-
-  let sportCount = 0;
-  for (let i = 0; i < state.catalog.live.length && sportCount < 88; i++) {
-    const ch = state.catalog.live[i];
-    if (isSportsChannel(ch) && pushCandidate(ch)) {
-      sportCount++;
-    }
-  }
-
-  // Also pre-fetch short EPG for ONLY the 7 Italian FTA sport-capable channels (Rai 1-3, Canale 5, Italia 1, TV8, 20 Mediaset)
-  let ftaCount = 0;
-  for (let i = 0; i < state.catalog.live.length && ftaCount < 12; i++) {
-    const ch = state.catalog.live[i];
-    if (!isSportsChannel(ch) && isFreeToAirChannel(ch) && pushCandidate(ch)) {
-      ftaCount++;
     }
   }
 
@@ -882,7 +953,7 @@ async function prefetchHomeShortEpg() {
     await Promise.all(
       batch.map(async (ch) => {
         try {
-          const url = `${base}/player_api.php?username=${u}&password=${p}&action=get_short_epg&stream_id=${encodeURIComponent(ch.streamId)}&limit=3`;
+          const url = `${base}/player_api.php?username=${u}&password=${p}&action=get_short_epg&stream_id=${encodeURIComponent(ch.streamId)}&limit=6`;
           const data = await fetchJson(url);
           if (token !== state.epgFetchToken) return;
           const listings = data && Array.isArray(data.epg_listings) ? data.epg_listings : [];
@@ -897,13 +968,20 @@ async function prefetchHomeShortEpg() {
           });
           let isLive = curIdx >= 0;
           if (curIdx < 0) {
-            curIdx = 0;
-            const st0 = parseEpgEpochSec(listings[0].start_timestamp, listings[0].start);
-            const en0 = parseEpgEpochSec(listings[0].stop_timestamp, listings[0].end);
-            // Strictly require real live overlap when timestamps exist; if missing timestamps, require now_playing == 1
-            isLive = st0 > 0 && en0 > st0
-              ? (nowSec >= st0 && nowSec <= en0)
-              : Number(listings[0].now_playing) === 1;
+            const nowPlayingIdx = listings.findIndex((item) => {
+              if (Number(item.now_playing) !== 1) return false;
+              const st = parseEpgEpochSec(item.start_timestamp, item.start);
+              const en = parseEpgEpochSec(item.stop_timestamp, item.end);
+              // Honor now_playing flag when timestamps are missing OR within +/-2h Xtream server timezone skew
+              return !(st > 0 && en > st) || (nowSec >= st - 7200 && nowSec <= en + 7200);
+            });
+            if (nowPlayingIdx >= 0) {
+              curIdx = nowPlayingIdx;
+              isLive = true;
+            } else {
+              curIdx = 0;
+              isLive = false;
+            }
           }
 
           const cur = listings[curIdx];
@@ -924,6 +1002,7 @@ async function prefetchHomeShortEpg() {
             nowTitle,
             nextTitle: next ? decodeXtreamBase64Text(next.title) : '',
             description: decodeXtreamBase64Text(cur.description),
+            category: decodeXtreamBase64Text(cur.category_name || cur.category || ''),
             timeStart,
             timeRange,
             startTs,
@@ -939,10 +1018,10 @@ async function prefetchHomeShortEpg() {
       })
     );
 
-    // Progressive refresh on early batches so Sky Sport 251–259 & live sport cards appear fast
+    // Progressive refresh on batches so Sky Sport, Mediaset, Rai, DAZN & Eurosport appear rapidly
     if (
       batchUpdated &&
-      (offset === 0 || offset === 16) &&
+      (offset === 0 || offset === 16 || offset === 40 || (offset > 0 && offset % 48 === 0)) &&
       token === state.epgFetchToken &&
       state.tab === 'home' &&
       getActiveProfile()

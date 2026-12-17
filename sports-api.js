@@ -21,33 +21,42 @@ const DAILY_CACHE_TTL_MS = 12 * 60 * 1000;
 const ARTWORK_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_PERSISTED_ARTWORK = 600;
 
-// ── Broadcaster, Sport, Free-to-Air, Sky 251-259 & Exclusion Regexes ────────
+/// ── Broadcaster, Sport, Free-to-Air, Sky 251-259 & Exclusion Regexes ────────
 export const GENERALIST_TV_CHANNEL_RE =
-  /\b(rai\s*[12345]|rai\s*uno|rai\s*due|rai\s*tre|rai\s*quattro|rai\s*cinque|rai\s*news(?:\s*24)?|rai\s*storia|rai\s*scuola|rai\s*gulp|rai\s*yoyo|rai\s*movie|rai\s*premium|canale\s*5|italia\s*1|italia\s*2|italia\s*due|rete\s*4|la\s*7|la7d?|tv\s*8|tv8|nove|canale\s*9|9\s*hd|20\s*mediaset|mediaset\s*20|mediaset\s*extra|cielo|real\s*time|dmax|focus|giallo|top\s*crime|food\s*network|hgtv|motor\s*trend|iris|cine\s*34|twentyseven|la\s*5|tgcom\s*24?|sky\s*tg\s*24|sky\s*uno|sky\s*atlantic|sky\s*serie|sky\s*cinema|sky\s*arte|sky\s*nature|sky\s*documentaries|sky\s*investigation|sky\s*comedy|sky\s*crime|class\s*cnbc|generalist[ai]?|nazional[ei]|digitale\s*terrestre|\bdtt\b|regional[ei]|lazio\s*tv|telenorba|telelombardia|antenna\s*3|canale\s*italia|7\s*gold|cusano|byoblu|tv\s*2000|padre\s*pio)\b/i;
+  /\b(rai\s*[12345]|rai\s*uno|rai\s*due|rai\s*tre|rai\s*quattro|rai\s*cinque|rai\s*news(?:\s*24)?|rai\s*storia|rai\s*scuola|rai\s*gulp|rai\s*yoyo|rai\s*movie|rai\s*premium|canale\s*5|italia\s*1|italia\s*2|italia\s*due|rete\s*4|la\s*7|la7d?|tv\s*8|tv8|nove|canale\s*9|9\s*hd|20\s*mediaset|mediaset\s*20|mediaset\s*extra|cielo|real\s*time|dmax|focus|giallo|top\s*crime|food\s*network|hgtv|motor\s*trend|iris|cine\s*34|twentyseven|la\s*5|tgcom\s*24?|sky\s*tg\s*24|sky\s*uno|sky\s*atlantic|sky\s*serie|sky\s*cinema|sky\s*arte|sky\s*nature|sky\s*documentaries|sky\s*investigation|sky\s*comedy|sky\s*crime|class\s*cnbc|generalist[ai]?|nazional[ei]|digitale\s*terrestre|\bdtt\b|regional[ei]|lazio\s*tv|telenorba|telelombardia|antenna\s*3|canale\s*italia|7\s*gold|cusano|byoblu|tv\s*2000|padre\s*pio|rsi\s*la\s*[12]|tf1|france\s*[2345]|zdf|ard|das\s*erste|bbc\s*(?:one|two|1|2)|itv\s*[1234]?|channel\s*[45])\b/i;
 
 export const CINEMA_ENTERTAINMENT_RE =
   /\b(cinema|cine\s*\d*|movie|movies|film|films|serie\s*tv|series|intrattenimento|entertainment|primafila|prima\s*fila|sky\s*uno|sky\s*atlantic|sky\s*serie|sky\s*cinema|sky\s*arte|sky\s*nature|sky\s*documentaries|sky\s*investigation|comedy|crime|drama|action|thriller|horror|romance|family|cult|suspense|kids|bambini|cartoni|cartoon|boing|cartoonito|k2|frisbee|super!|nick|disney|pixar|anime|documentar[iy]|discovery|nat\s*geo|national\s*geographic|history|focus|giallo|top\s*crime|real\s*time|food\s*network|hgtv|dmax|motor\s*trend|nove|canale\s*9|9\s*hd|cielo|rete\s*4|la\s*7|la7d?|rai\s*4|rai\s*5|rai\s*movie|rai\s*premium|iris|twentyseven|la\s*5|mediaset\s*extra|italia\s*due|tgcom|news|notizie|informazione|musica|music|mtv|vh1|radio|shopping|qvc|adult|xxx|18\+|erotic|playboy|brazzers|hustler|vod|on\s*demand)\b/i;
 
-export const FREE_TO_AIR_CHANNEL_RE =
-  /\b(rai\s*[123]|rai\s*uno|rai\s*due|rai\s*tre|rai\s*sport|raisport|canale\s*5|italia\s*1|tv\s*8|tv8|20\s*mediaset|mediaset\s*20|sportitalia|supertennis)\b/i;
+const PURE_NON_SPORT_CHANNEL_RE =
+  /\b(cinema|cine\s*\d*|movie|movies|film|films|primafila|prima\s*fila|sky\s*cinema|sky\s*serie|sky\s*arte|sky\s*documentaries|sky\s*investigation|sky\s*comedy|sky\s*crime|kids|bambini|cartoni|cartoon|boing|cartoonito|k2|frisbee|super!|nick|disney|pixar|anime|rai\s*gulp|rai\s*yoyo|rai\s*movie|rai\s*premium|iris|cine\s*34|tgcom\s*24?|sky\s*tg\s*24|rainews|rai\s*news|class\s*cnbc|musica|music|mtv|vh1|radio|shopping|qvc|adult|xxx|18\+|erotic|playboy|brazzers|hustler|vod|on\s*demand)\b/i;
+
+/// All Italian & major international generalist TV channels capable of airing live sport events
+const GENERALIST_LIVE_SPORT_CAPABLE_RE =
+  /\b(rai\s*[12345]|rai\s*uno|rai\s*due|rai\s*tre|rai\s*sport|raisport|canale\s*5|canale\s*20|italia\s*1|italia\s*2|italia\s*due|rete\s*4|20\s*mediaset|mediaset\s*20|mediaset\s*extra|tv\s*8|tv8|nove|canale\s*9|la\s*7|la7d?|cielo|dmax|focus|real\s*time|sportitalia|supertennis|rsi\s*la\s*[12]|srf\s*(?:1|2|zwei)|rts\s*(?:un|deux)|tf1|france\s*[2345]|m6|zdf|ard|das\s*erste|rtl|sat\.?1|prosieben|bbc\s*(?:one|two|1|2)|itv\s*[1234]?|channel\s*[45]|la\s*1|la\s*2|teledeporte|rtp\s*[12])\b/i;
+
+export const FREE_TO_AIR_CHANNEL_RE = GENERALIST_LIVE_SPORT_CAPABLE_RE;
 
 export const SPORT_CHANNEL_RE =
   /\b(sport|sports|calcio|football|soccer|dazn|eurosport|raisport|rai\s*sport|sportitalia|supertennis|skysport|sky\s*sports?|sky\s*calcio|now\s*sport|prime\s*video\s*(?:sport|calcio|champions|live|eventi|ppv|\d)|amazon\s*prime\s*(?:sport|live|\d)|apple\s*tv\+?\s*(?:mls|sport|live|\d)|mls\s*(?:season\s*pass|pass|live|\d)?|como\s*tv|comotv|mola\s*tv|inter\s*tv|milan\s*tv|juventus\s*tv|roma\s*tv|lazio\s*(?:style|channel)|f1\s*(?:tv|hd|fhd|4k|uhd)?|formula\s*1|motogp|nba\s*tv|nfl\s*network|nhl\s*network|mlb\s*network|golf\s*channel|tennis\s*channel|espn|bein|tnt\s*sports?|bt\s*sport|fox\s*sports?|paramount\+?\s*sport|peacock\s*sport|movistar\s*(?:deportes|liga|campeones)|m\+\s*(?:liga|campeones|deportes)|laliga\s*tv|canal\+?\s*(?:sport|foot)|eleven\s*sports?|gol\s*tv|ziggo\s*sport|arena\s*sport|cosmote\s*sport|nova\s*sports?|polsat\s*sport|viaplay\s*sport|supersport|optus\s*sport|stan\s*sport|setanta|tsn\d*|sportsnet|sport\s*tv\s*\d*|ufc\s*(?:fight|tv|network)|volley|pallavolo|rugby|basket|hockey|padel|snooker)\b/i;
 
 export const SPORT_PROGRAM_RE =
-  /\b(calcio|serie\s*[abc]|champions\s*league|europa\s*league|conference\s*league|coppa\s*italia|supercoppa|premier\s*league|championship|league\s*one|league\s*two|fa\s*cup|carabao\s*cup|la\s*liga|laliga|copa\s*del\s*rey|bundesliga|dfb\s*pokal|ligue\s*[12]|coupe\s*de\s*france|eredivisie|scottish\s*prem|premiership|liga\s*portugal|jupiler|pro\s*league|super\s*lig|s[uü]per\s*lig|mls|major\s*league\s*soccer|libertadores|sudamericana|saudi\s*pro|brasileirao|liga\s*mx|mondiali|europei|copa\s*america|nations\s*league|diretta\s*gol|formula\s*1|\bf1\b|formula\s*[23]|gran\s*premio|\bgp\b|qualifiche|gara\s*(?:sprint|f1|motogp)|motogp|moto\s*2|moto\s*3|superbike|wrc|rally|indycar|nascar|tennis|atp|wta|wimbledon|roland\s*garros|us\s*open|australian\s*open|davis\s*cup|internazionali|masters\s*1000|basket|nba|wnba|eurolega|euroleague|eurocup|pallacanestro|lba|acb|volley|pallavolo|superlega|cev\b|serie\s*a1|ciclismo|giro\s*d['’]?italia|tour\s*de\s*france|vuelta|classica|milano[\s-]sanremo|parigi[\s-]roubaix|rugby|sei\s*nazioni|six\s*nations|urc|top\s*14|champions\s*cup|boxe|pugilato|ufc|mma|golf|pga\s*tour|dp\s*world\s*tour|european\s*tour|ryder\s*cup|masters\s*golf|augusta|the\s*open|lpga|liv\s*golf|open\s*d['’]?italia|sci\s*alpino|biathlon|coppa\s*del\s*mondo|atletica|nuoto|olimpiadi|pallanuoto|pallamano|handball|ehf\b|scherma|snooker|darts|padel|partita|derby|semifinale|finale|quarti\s*di\s*finale|ottavi|playoff|nfl|nhl|mlb|hockey|baseball|afl)\b/i;
+  /\b(calcio|serie\s*[abc]|primavera\s*1|champions\s*league|europa\s*league|conference\s*league|uefa\s*super\s*cup|club\s*world\s*cup|coppa\s*italia|supercoppa|premier\s*league|championship|league\s*one|league\s*two|fa\s*cup|carabao\s*cup|efl\s*cup|efl\s*trophy|community\s*shield|la\s*liga|laliga|copa\s*del\s*rey|supercopa\s*de\s*espa[nñ]a|bundesliga|dfb\s*pokal|dfl[\s-]*supercup|ligue\s*[12]|coupe\s*de\s*france|coupe\s*de\s*la\s*ligue|troph[eé]e\s*des\s*champions|eredivisie|knvb\s*beker|johan\s*cru(?:y|ij)ff|scottish\s*prem|scottish\s*(?:league\s*cup|cup|challenge\s*cup)|viaplay\s*cup|premier\s*sports\s*cup|premiership|liga\s*portugal|ta[cç]a\s*da\s*liga|ta[cç]a\s*de\s*portugal|superta[cç]a|allianz\s*cup|jupiler|pro\s*league|croky\s*cup|belgian\s*cup|[oö]fb[\s-]*cup|swiss\s*cup|puchar\s*polski|polish\s*cup|dbu\s*pokalen|oddset\s*pokalen|danish\s*cup|nm\s*cupen|norwegian\s*cup|svenska\s*cupen|swedish\s*cup|greek\s*cup|turkish\s*cup|t[uü]rkiye\s*kupas[iı]|czech\s*cup|mol\s*cup|croatian\s*cup|serbian\s*cup|romanian\s*cup|cupa\s*rom[aâ]niei|hungarian\s*cup|magyar\s*kupa|ukrainian\s*cup|super\s*lig|s[uü]per\s*lig|mls|major\s*league\s*soccer|leagues\s*cup|us\s*open\s*cup|canadian\s*championship|libertadores|sudamericana|copa\s*do\s*brasil|copa\s*argentina|copa\s*de\s*la\s*liga|copa\s*mx|copa\s*colombia|copa\s*chile|saudi\s*pro|king['’]?s?\s*cup|j\.?\s*league\s*cup|levain\s*cup|emperor['’]?s?\s*cup|korea\s*cup|australia\s*cup|brasileirao|liga\s*mx|mondiali|europei|copa\s*america|nations\s*league|gold\s*cup|afc\s*champions|caf\s*champions|concacaf\s*champions|diretta\s*gol|formula\s*[123e]|\bf1\b|gran\s*premio|\bgp\b|qualifiche|gara\s*(?:sprint|f1|motogp)|motogp|moto\s*2|moto\s*3|moto\s*e|superbike|\bsbk\b|wrc|rally|indycar|nascar|wec|le\s*mans|tennis|atp|wta|wimbledon|roland\s*garros|us\s*open|australian\s*open|davis\s*cup|coppa\s*davis|billie\s*jean|internazionali|masters\s*1000|basket|nba|wnba|eurolega|euroleague|eurocup|pallacanestro|lba|acb|bcl|volley|pallavolo|superlega|cev\b|vnl|serie\s*a1|ciclismo|giro\s*d['’]?italia|tour\s*de\s*france|vuelta|classica|milano[\s-]sanremo|parigi[\s-]roubaix|strade\s*bianche|tirreno[\s-]adriatico|rugby|sei\s*nazioni|six\s*nations|urc|top\s*14|champions\s*cup|boxe|pugilato|ufc|mma|oktagon|bellator|golf|pga\s*tour|dp\s*world\s*tour|european\s*tour|ryder\s*cup|masters\s*golf|augusta|the\s*open|lpga|liv\s*golf|open\s*d['’]?italia|sci\s*alpino|sci\s*di\s*fondo|biathlon|salto\s*con\s*gli\s*sci|coppa\s*del\s+mondo|atletica|diamond\s*league|maratona|nuoto|tuffi|olimpiadi|giochi\s*olimpici|paralimpiadi|pallanuoto|pallamano|handball|ehf\b|scherma|ginnastica|canottaggio|vela|america['’]?s\s*cup|snooker|darts|padel|partita|derby|semifinale|finale|quarti\s*di\s*finale|ottavi|sedicesimi|playoff|nfl|nhl|mlb|hockey|baseball|afl)\b/i;
 
-// Live competitive non-team event sessions (motorsport GP/qualifying/FP, tennis tournaments, cycling races, winter/aquatics/golf/combat live sessions, Diretta Gol)
+// Live competitive non-team event sessions across ALL disciplines
 const LIVE_COMPETITIVE_SPORT_SESSION_RE =
-  /\b(diretta\s*gol|zona\s*gol|simulcast|multiplex|(?:formula\s*[123e]|\bf[123]\b|motogp|moto\s*2|moto\s*3|moto\s*e|superbike|\bsbk\b|indycar|nascar|\bwrc\b|rally|\bwec\b)[^|]{0,48}\b(?:gran\s*premio|\bgp\b|gara|race|qualifiche|qualifying|sprint|prove\s*libere|fp[123]|warm\s*up|shootout)|gran\s*premio\s+(?:d[ei']|del|della|dell['’]|di\s+)|(?:atp|wta)\s*(?:1000|500|250|finals|tour|masters)|wimbledon|roland\s*garros|us\s*open\s+tennis|australian\s*open|coppa\s*davis|davis\s*cup|billie\s*jean\s*king|internazionali\s+(?:bnl|d['’]?italia)|giro\s+d['’]?italia|tour\s+de\s+france|vuelta\s+a\s+espa[nñ]a|milano[\s-]sanremo|parigi[\s-]roubaix|giro\s+delle\s+fiandre|liegi[\s-]bastogne|strade\s+bianche|tirreno[\s-]adriatico|\btappa\s+\d+\b|cronometro|slalom(?:\s+(?:gigante|speciale))?|discesa\s+libera|super[\s-]*g\b|biathlon|salto\s+con\s+gli\s+sci|coppa\s+del\s+mondo\s+di\s+(?:sci|biathlon|nuoto|atletica)|ufc\s*\d+|fight\s+night|main\s+card|diamond\s+league|maratona\s+di|ryder\s+cup|(?:pga\s+tour|dp\s+world\s+tour|the\s+masters|open\s+championship|lpga|liv\s+golf)[^|]{0,40}\b(?:round\s*\d|giro\s*\d|giornata\s*\d|finale|day\s*\d)|mondiali\s+di\s+(?:nuoto|atletica|sci|ciclismo|scherma|ginnastica|pallavolo|basket|rugby|calcio)|europei\s+di\s+(?:nuoto|atletica|scherma|ginnastica|pallavolo|basket|calcio))\b/i;
+  /\b(diretta\s*gol|zona\s*gol|simulcast|multiplex|(?:formula\s*[123e]|\bf[123]\b|motogp|moto\s*2|moto\s*3|moto\s*e|superbike|\bsbk\b|indycar|nascar|\bwrc\b|rally|\bwec\b)[^|]{0,48}\b(?:gran\s*premio|\bgp\b|gara|race|qualifiche|qualifying|sprint|prove\s*libere|fp[123]|warm\s*up|shootout)|gran\s*premio\s+(?:d[ei']|del|della|dell['’]|di\s+)|(?:atp|wta)\s*(?:1000|500|250|finals|tour|masters|challenger)|wimbledon|roland\s*garros|us\s*open\s+tennis|australian\s*open|coppa\s*davis|davis\s*cup|billie\s*jean\s*king|internazionali\s+(?:bnl|d['’]?italia)|giro\s+d['’]?italia|tour\s+de\s+france|vuelta\s+a\s+espa[nñ]a|milano[\s-]sanremo|parigi[\s-]roubaix|giro\s+delle\s+fiandre|liegi[\s-]bastogne|strade\s+bianche|tirreno[\s-]adriatico|\btappa\s+\d+\b|cronometro|slalom(?:\s+(?:gigante|speciale))?|discesa\s+libera|super[\s-]*g\b|biathlon|salto\s+con\s+gli\s+sci|combinata\s+nordica|coppa\s+del\s+mondo\s+di\s+(?:sci|biathlon|nuoto|atletica|scherma)|ufc\s*\d+|fight\s+night|main\s+card|oktagon|riunione\s+di\s+pugilato|diamond\s+league|maratona\s+di|ryder\s+cup|(?:pga\s+tour|dp\s+world\s+tour|the\s+masters|open\s+championship|lpga|liv\s+golf)[^|]{0,40}\b(?:round\s*\d|giro\s*\d|giornata\s*\d|finale|day\s*\d)|mondiali\s+di\s+(?:nuoto|atletica|sci|ciclismo|scherma|ginnastica|pallavolo|basket|rugby|calcio|pallanuoto|canottaggio|vela)|europei\s+di\s+(?:nuoto|atletica|scherma|ginnastica|pallavolo|basket|calcio|pallanuoto|ciclismo)|coppa\s+italia(?:\s+frecciarossa)?|supercoppa(?:\s+italiana|\s+europea)?|premier\s*padel|world\s+padel|world\s+snooker|world\s+darts|pdc\s+world|america['’]?s\s*cup|giochi\s+olimpici|olimpiadi|paralimpiadi)\b/i;
 
-// Unmistakable LIVE sporting events allowed on the 7 Italian FTA sport-capable channels (Rai 1-3, Canale 5, Italia 1, TV8, 20 Mediaset)
-// NEVER matches quiz/game/talk/news/magazine shows or bare hyphenated TV titles!
+// Unmistakable LIVE sporting events allowed on generalist FTA channels (Rai, Mediaset, TV8, Nove, La7, Cielo, DMAX, RSI, international FTA)
+// NEVER matches quiz/game/talk/news/magazine shows or random hyphenated film/TV titles!
 const STRICT_FTA_SPORT_PROGRAM_RE =
-  /\b(champions\s+league|europa\s+league|conference\s+league|coppa\s+italia|supercoppa(?:\s+italiana|\s+europea)?|nations\s+league|qualificazioni\s+(?:mondiali|europei)|mondiali\s+di\s+(?:calcio|nuoto|atletica|sci|ciclismo|scherma|ginnastica|pallavolo|basket|rugby)|europei\s+di\s+(?:calcio|nuoto|atletica|scherma|ginnastica|pallavolo|basket)|uefa\s+euro|olimpiadi|giochi\s+olimpici|paralimpiadi|(?:formula\s*1|\bf1\b|motogp|moto\s*2|moto\s*3|superbike|\bsbk\b)[^|]{0,48}\b(?:gran\s*premio|\bgp\b|gara|race|qualifiche|qualifying|sprint)|gran\s*premio\s+(?:d[ei']|del|della|dell['’]|di\s+)|wimbledon|roland\s*garros|us\s*open\s+tennis|australian\s*open|coppa\s+davis|davis\s*cup|billie\s+jean\s+king|atp\s+finals|internazionali\s+(?:bnl|d['’]?italia)|giro\s+d['’]?italia|tour\s+de\s+france|vuelta\s+a\s+espa[nñ]a|milano[\s-]sanremo|parigi[\s-]roubaix|giro\s+delle\s+fiandre|strade\s+bianche|sei\s+nazioni|six\s+nations|sci\s+alpino|slalom(?:\s+(?:gigante|speciale))?|discesa\s+libera|biathlon|coppa\s+del\s+mondo\s+di\s+(?:sci|biathlon|nuoto|atletica)|diamond\s+league|super\s*bowl|calcio\s*:\s*[^\n]{3,}\s+[-–—]\s+[^\n]{2,})\b/i;
+  /\b(champions\s+league|europa\s+league|conference\s+league|coppa\s+italia(?:\s+frecciarossa)?|supercoppa(?:\s+italiana|\s+europea)?|serie\s*[abc]\b|fa\s+cup|carabao\s+cup|efl\s+cup|copa\s+del\s+rey|dfb[\s-]*pokal|coupe\s+de\s+france|coupe\s+de\s+la\s*ligue|ta[cç]a\s+da\s+liga|ta[cç]a\s+de\s+portugal|scottish\s+(?:league\s+)?cup|nations\s+league|qualificazioni\s+(?:mondiali|europei)|mondiali\s+di\s+(?:calcio|nuoto|atletica|sci|ciclismo|scherma|ginnastica|pallavolo|basket|rugby|pallanuoto|canottaggio|vela)|europei\s+di\s+(?:calcio|nuoto|atletica|scherma|ginnastica|pallavolo|basket|nuoto|ciclismo)|uefa\s+euro|olimpiadi|giochi\s+olimpici|paralimpiadi|(?:formula\s*[123e]|\bf1\b|motogp|moto\s*2|moto\s*3|moto\s*e|superbike|\bsbk\b|rally|\bwrc\b)[^|]{0,48}\b(?:gran\s*premio|\bgp\b|gara|race|qualifiche|qualifying|sprint|prove\s*libere)|gran\s*premio\s+(?:d[ei']|del|della|dell['’]|di\s+)|wimbledon|roland\s*garros|us\s*open\s+tennis|australian\s*open|coppa\s*davis|davis\s*cup|billie\s*jean\s*king|atp\s+finals|internazionali\s+(?:bnl|d['’]?italia)|atp\s*(?:1000|500|250|masters)|wta\s*(?:1000|500|finals)|giro\s+d['’]?italia|tour\s+de\s+france|vuelta\s+a\s+espa[nñ]a|milano[\s-]sanremo|parigi[\s-]roubaix|giro\s+delle\s+fiandre|strade\s+bianche|tirreno[\s-]adriatico|sei\s+nazioni|six\s+nations|rugby\b|sci\s+alpino|sci\s+di\s+fondo|slalom(?:\s+(?:gigante|speciale))?|discesa\s+libera|biathlon|coppa\s+del\s+mondo\s+di\s+(?:sci|biathlon|nuoto|atletica|scherma)|diamond\s+league|super\s*bowl|america['’]?s\s*cup|vela\s*:\s*|pallavolo\b|volley\b|superlega\b|pallacanestro\b|basket\b|eurolega\b|ciclismo\b|pallanuoto\b|nuoto\s*:\s*|atletica\s*:\s*|scherma\s*:\s*|ginnastica\s*:\s*|boxe\s*:\s*|pugilato\s*:\s*|ufc\b|nba\b|diretta\s*gol|calcio\s*:\s*[^\n]{3,}|sport\s*:\s*[^\n]{3,})\b/i;
 
 const NON_LIVE_OR_NON_SPORT_PROGRAM_RE =
-  /\b(replica|repliche|re-?run|encore|highlights?|sintesi|differita|archivio|classic[si]?|vintage|retro|amarcord|memorie|leggend[ae]|legends?|documentari[oy]?|docufilm|docuserie|telegiornale|\btg\s*[12345]?\b|notiziario|edizione|rassegna\s*stampa|breaking\s*news|sport\s*news|meteo|oroscopo|film|fiction|soap|telenovela|quiz|game\s*show|gioco|concorso|variet[aà]|talk\s*show|striscia\s*la\s*notizia|affari\s*tuoi|l['’]eredit[aà]|reazione\s*a\s*catena|avanti\s*un\s*altro|caduta\s*libera|la\s*ruota\s*della\s*fortuna|chi\s*vuol\s*essere\s*milionario|cash\s*or\s*trash|don['’]?t\s*forget\s*the\s*lyrics|chiss[aà]\s*chi\s*[eè]|the\s*cage|little\s*big\s*italy|la\s*corrida|che\s*tempo\s*che\s*fa|fratelli\s*di\s*crozza|only\s*fun|comedy\s*match|4\s*hotel|100%\s*italia|guess\s*my\s*age|uomini\s*e\s*donne|amici|grande\s*fratello|isola\s*dei\s*famosi|chi\s*l['’]ha\s*visto|le\s*iene|report|porta\s*a\s*porta|mattino|pomeriggio|piazza\s*pulita|dimarted[iì]|cartabianca|propaganda\s*live|masterchef|x\s*factor|pechino\s*express|4\s*ristoranti|cucine\s*da\s*incubo|tg\s*sport|calciomercato|mercato|l['’]originale|special[ei]|gli\s*speciali|magazine|rubrica|studio\s*sport|studio\s*calcio|sport\s*24|sky\s*sport\s*24|sky\s*calcio\s*(?:club|show)|paddock\s*live|race\s*anatomy|f1\s*show|nba\s*(?:action|today)|sportscenter|match\s*of\s*the\s*day|la\s*casa\s*dello\s*sport|pre[\s-]*partita|post[\s-]*partita|pre[\s-]*gara|post[\s-]*gara|bordocam|gol\s*collection|tutti\s*i\s*gol|intervist[ae]|conferenza|approfondiment[oi]|racconti|storie|la\s*storia|dietro\s*le\s*quinte|inside|preview|review|recap|countdown|analisi|pagelle|moviola|classifica|top\s*10|top\s*ten|best\s*of|episodio|puntata|stagione|pressing|domenica\s*sportiva|novantesimo|90°\s*minuto|open\s*var|fuoriclasse|supertele|tutti\s*bravi|dazn\s*(?:heroes|talks|club|show)|solo\s*calcio|televendita|promo|trailer)\b/i;
+  /\b(replica|repliche|re-?run|encore|highlights?|sintesi|differita|archivio|classic[si]?|vintage|retro|amarcord|memorie|leggend[ae]|legends?|documentari[oy]?|docufilm|docuserie|telegiornale|\btg\s*[12345]?\b|notiziario|edizione|rassegna\s*stampa|breaking\s*news|sport\s*news|meteo|oroscopo|film|fiction|soap|telenovela|quiz|game\s*show|gioco|concorso|variet[aà]|talk\s*show|striscia\s*la\s*notizia|affari\s*tuoi|l['’]eredit[aà]|reazione\s*a\s*catena|avanti\s*un\s*altro|caduta\s*libera|la\s*ruota\s*della\s*fortuna|chi\s*vuol\s*essere\s*milionario|cash\s*or\s*trash|don['’]?t\s*forget\s*the\s*lyrics|chiss[aà]\s*chi\s*[eè]|the\s*cage|little\s*big\s*italy|la\s*corrida|che\s*tempo\s*che\s*fa|fratelli\s*di\s*crozza|only\s*fun|comedy\s*match|4\s*hotel|100%\s*italia|guess\s*my\s*age|uomini\s*e\s*donne|amici|grande\s*fratello|isola\s*dei\s*famosi|chi\s*l['’]ha\s*visto|le\s*iene|report|porta\s*a\s*porta|mattino|pomeriggio|piazza\s*pulita|dimarted[iì]|cartabianca|propaganda\s*live|masterchef|x\s*factor|pechino\s*express|4\s*ristoranti|cucine\s*da\s*incubo|tg\s*sport|calciomercato|mercato|l['’]originale|gli\s*speciali|magazine|rubrica|studio\s*calcio|sport\s*24|sky\s*sport\s*24|sky\s*calcio\s*(?:club|show)|paddock\s*live|race\s*anatomy|f1\s*show|nba\s*(?:action|today)|sportscenter|match\s*of\s*the\s*day|la\s*casa\s*dello\s*sport|pre[\s-]*partita|post[\s-]*partita|pre[\s-]*gara|post[\s-]*gara|bordocam|gol\s*collection|tutti\s*i\s*gol|intervist[ae]|conferenza|approfondiment[oi]|racconti|storie|la\s*storia|dietro\s*le\s*quinte|inside|preview|review|recap|countdown|analisi|pagelle|moviola|classifica|top\s*10|top\s*ten|best\s*of|episodio|puntata|stagione|pressing|domenica\s*sportiva|novantesimo|90°\s*minuto|open\s*var|fuoriclasse|supertele|tutti\s*bravi|dazn\s*(?:heroes|talks|club|show)|solo\s*calcio|televendita|promo|trailer|studio\s*aperto|pomeriggio\s*cinque|mattino\s*cinque|verissimo|domenica\s*in|la\s*vita\s*in\s*diretta|tiki\s*taka)\b/i;
+
+const NEWS_MAGAZINE_SHOW_WITHOUT_MATCH_RE =
+  /\b(sport\s*mediaset|studio\s*sport|special[ei]|sport\s*weekend|xxl)\b/i;
 
 const NO_PROGRAMMING_EPG_RE =
   /^(?:nessuna\s+programmazione|nessun\s+(?:programma|evento)(?:\s+in\s+(?:onda|programma))?|programmazione\s+(?:non\s+disponibile|sospesa|terminata|assente)|programma\s+non\s+disponibile|non\s+(?:ci\s+sono|sono\s+previsti)\s+programmi|(?:i\s+programmi|le\s+trasmissioni|la\s+programmazione)\s+(?:riprenderanno|riprendono|sono\s+sospes[ei]|terminano).*|riprenderanno\s+alle.*|fine\s+(?:delle\s+)?trasmissioni|trasmissioni\s+sospese|canale\s+(?:non\s+attivo|spento|chiuso|in\s+attesa|dedicato).*|non\s+in\s+onda|off[\s-]*air|no\s+(?:epg|info|information|program(?:ming)?|data|signal|event)|in\s+attesa\s+di\s+(?:programmazione|trasmissione|evento)|attesa\s+(?:evento|programmazione)|evento\s+non\s+disponibile|informazion[ei]\s+non\s+disponibil[ei]|guida\s+tv\s+non\s+disponibile|stand[\s-]*by|cartello(?:\s+.*)?|test(?:\s+card)?|chiuso|non\s+disponibile|la\s+casa\s+dello\s+sport|n\/a|-+|\.+)$/i;
@@ -60,7 +69,7 @@ const DARK_MONOCHROME_CREST_RE =
 const WINTER_RE =
   /\b(sci\s*alpino|sci\s*di\s*fondo|sci\s*nordico|\bsci\b|\bski\b|skiing|slalom|gigante|super[\s-]*g\b|discesa\s*libera|biathlon|salto\s*con\s*gli\s*sci|combinata\s*nordica|snowboard|pattinaggio|figure\s*skating|speed\s*skating|curling|\bbob\b|bobsleigh|slittino|luge|skeleton|\bfis\b|cortina|kitzb[uü]hel|wengen|val\s*gardena|alta\s*badia|madonna\s*di\s*campiglio|bormio|schladming|adelboden|kranjska\s*gora|chamonix|st\.?\s*moritz)\b/i;
 const SWIMMING_RE = /\b(nuoto|swimming|tuffi|diving|pallanuoto|water\s*polo|nuoto\s*sincronizzato|\bfina\b|world\s*aquatics)\b/i;
-const ATHLETICS_RE = /\b(atletica|athletics|diamond\s*league|maratona|marathon|mezza\s*maratona|triathlon|scherma|fencing|ginnastica|gymnastics|canottaggio|rowing|vela|sailing|equitazione|equestrian|sollevamento\s*pesi|tiro\s*con\s*l['’]?arco)\b/i;
+const ATHLETICS_RE = /\b(atletica|athletics|diamond\s*league|maratona|marathon|mezza\s*maratona|triathlon|scherma|fencing|ginnastica|gymnastics|canottaggio|rowing|vela|sailing|america['’]?s\s*cup|equitazione|equestrian|sollevamento\s*pesi|tiro\s*con\s*l['’]?arco)\b/i;
 const OTHER_DISCIPLINE_RE = /\b(snooker|biliardo|darts|freccette|padel|ping\s*pong|tennistavolo|table\s*tennis|badminton|squash|cricket|olimpiadi|olympics|giochi\s*olimpici|paralimpiadi)\b/i;
 const MOTORSPORT_RE =
   /\b(f1|formula\s*[123e]|motogp|moto\s*2|moto\s*3|moto\s*e|superbike|\bsbk\b|gran\s*premio|qualifiche|prove\s*libere|motori|rally|\bwrc\b|indycar|nascar|wec|le\s*mans|dakar|ferrari|ducati)\b/i;
@@ -79,7 +88,7 @@ const AFL_RE = /\b(\bafl\b|australian\s*football)\b/i;
 // Strict Football detector — checked AFTER Basket, Volley, Winter, Cycling, Golf, Tennis, Rugby, Hockey, NFL, Baseball, Handball, Motorsport, Combat!
 // Plain "Serie A" and Italian/European clubs are safe here because Basket/Volley/etc. are matched first.
 const FOOTBALL_RE =
-  /\b(calcio|football|soccer|serie\s*a(?:\s*(?:enilive|tim|calcio|femminile))?|serie\s*b(?:kt)?|serie\s*c\s*(?:now|sky)?|lega\s*pro|primavera\s*1|coppa\s*italia|supercoppa|champions\s*league|europa\s*league|conference\s*league|uefa\s*(?:super\s*cup|euro|nations)|premier\s*league|efl\s*championship|league\s*one|league\s*two|fa\s*cup|carabao\s*cup|la\s*liga|laliga|copa\s*del\s*rey|dfb\s*pokal|ligue\s*[12]|coupe\s*de\s*france|eredivisie|eerste\s*divisie|knvb\s*beker|scottish\s*prem|\bspfl\b|liga\s*portugal|primeira\s*liga|jupiler|belgian\s*pro\s*league|\bmls\b|major\s*league\s*soccer|libertadores|sudamericana|saudi\s*pro|s[uü]per\s*lig|brasileir[aã]o|liga\s*mx|diretta\s*gol|sky\s*sport\s*calcio|sky\s*calcio|como\s*tv|inter\s*tv|milan\s*tv|juventus|juve\b|inter\b|milan\b|roma\b|lazio\b|napoli\b|atalanta|fiorentina|bologna|torino|udinese|genoa|cagliari|verona|empoli|lecce|parma|como\b|venezia|monza|sassuolo|sampdoria|palermo|bari|spezia|cremonese|pisa|salernitana|frosinone|modena|cesena|catanzaro|manchester\s*(?:city|united|utd)|arsenal|liverpool|chelsea|tottenham|newcastle|aston\s*villa|brighton|west\s*ham|everton|fulham|crystal\s*palace|brentford|bournemouth|nottingham\s*forest|wolverhampton|leicester|leeds|sunderland|real\s*madrid|barcellona|barcelona|atletico\s*madrid|siviglia|sevilla|valencia|villarreal|real\s*sociedad|athletic\s*(?:bilbao|club)|real\s*betis|girona|bayern\s*(?:munich|monaco|munchen)|borussia\s*dortmund|dortmund|leverkusen|rb\s*leipzig|lipsia|stuttgart|stoccarda|eintracht\s*frankfurt|francoforte|paris\s*saint[\s-]*germain|\bpsg\b|marseille|marsiglia|lyon|lione|monaco|lille|ajax|psv|feyenoord|benfica|fc\s*porto|sporting\s*cp|celtic|rangers|galatasaray|fenerbahce|besiktas)\b/i;
+  /\b(calcio|football|soccer|serie\s*a(?:\s*(?:enilive|tim|calcio|femminile))?|serie\s*b(?:kt)?|serie\s*c\s*(?:now|sky)?|lega\s*pro|primavera\s*[12]|coppa\s*italia|supercoppa|champions\s*league|europa\s*league|conference\s*league|uefa\s*(?:super\s*cup|euro|nations)|club\s*world\s*cup|premier\s*league|efl\s*championship|league\s*one|league\s*two|fa\s*cup|carabao\s*cup|efl\s*cup|efl\s*trophy|community\s*shield|la\s*liga|laliga|copa\s*del\s*rey|supercopa\s*de\s*espa[nñ]a|dfb[\s-]*pokal|dfl[\s-]*supercup|ligue\s*[12]|coupe\s*de\s*france|coupe\s*de\s*la\s*ligue|troph[eé]e\s*des\s*champions|eredivisie|eerste\s*divisie|knvb\s*beker|johan\s*cru(?:y|ij)ff|scottish\s*prem|scottish\s*(?:league\s*cup|cup|challenge\s*cup)|premier\s*sports\s*cup|\bspfl\b|liga\s*portugal|primeira\s*liga|ta[cç]a\s*da\s*liga|ta[cç]a\s*de\s*portugal|superta[cç]a|allianz\s*cup|jupiler|belgian\s*(?:pro\s*league|cup|supercup)|croky\s*cup|[oö]fb[\s-]*cup|swiss\s*cup|puchar\s*polski|polish\s*cup|dbu\s*pokalen|oddset\s*pokalen|danish\s*cup|nm\s*cupen|norwegian\s*cup|svenska\s*cupen|swedish\s*cup|greek\s*cup|turkish\s*cup|t[uü]rkiye\s*kupas[iı]|czech\s*cup|mol\s*cup|croatian\s*cup|serbian\s*cup|romanian\s+cup|cupa\s*rom[aâ]niei|hungarian\s*cup|magyar\s*kupa|ukrainian\s*cup|\bmls\b|major\s*league\s*soccer|leagues\s*cup|us\s*open\s*cup|canadian\s*championship|libertadores|sudamericana|copa\s*do\s*brasil|copa\s*argentina|copa\s*de\s*la\s*liga|copa\s*mx|copa\s*colombia|copa\s*chile|saudi\s*pro|king['’]?s?\s*cup|s[uü]per\s*lig|brasileir[aã]o|liga\s*mx|j\.?\s*league\s*cup|levain\s*cup|emperor['’]?s?\s*cup|korea\s*cup|australia\s*cup|afc\s*champions|caf\s*champions|concacaf\s*champions|gold\s*cup|diretta\s*gol|sky\s*sport\s*calcio|sky\s*calcio|como\s*tv|inter\s*tv|milan\s*tv|juventus|juve\b|inter\b|milan\b|roma\b|lazio\b|napoli\b|atalanta|fiorentina|bologna|torino|udinese|genoa|cagliari|verona|empoli|lecce|parma|como\b|venezia|monza|sassuolo|sampdoria|palermo|bari|spezia|cremonese|pisa|salernitana|frosinone|modena|cesena|catanzaro|manchester\s*(?:city|united|utd)|arsenal|liverpool|chelsea|tottenham|newcastle|aston\s*villa|brighton|west\s*ham|everton|fulham|crystal\s*palace|brentford|bournemouth|nottingham\s*forest|wolverhampton|leicester|leeds|sunderland|real\s*madrid|barcellona|barcelona|atletico\s*madrid|siviglia|sevilla|valencia|villarreal|real\s*sociedad|athletic\s*(?:bilbao|club)|real\s*betis|girona|bayern\s*(?:munich|monaco|munchen)|borussia\s*dortmund|dortmund|leverkusen|rb\s*leipzig|lipsia|stuttgart|stoccarda|eintracht\s*frankfurt|francoforte|paris\s*saint[\s-]*germain|\bpsg\b|marseille|marsiglia|lyon|lione|monaco|lille|ajax|psv|feyenoord|benfica|fc\s*porto|sporting\s*cp|celtic|rangers|galatasaray|fenerbahce|besiktas)\b/i;
 
 // ── Strictly Sport-Scoped Competition Rules ──────────────────────────────────
 // Each rule is scoped to its EXACT sport so "Serie A" in Basketball NEVER matches Football Serie A,
@@ -167,58 +176,106 @@ const WINTER_COMPETITION_RULES = [
 
 const FOOTBALL_COMPETITION_RULES = [
   [/uefa\s+super\s*cup|supercoppa\s+europea/i, 'UEFA SUPER CUP'],
+  [/afc\s+champions\s+league/i, 'AFC CHAMPIONS'],
+  [/caf\s+champions\s+league/i, 'CAF CHAMPIONS'],
+  [/concacaf\s+champions/i, 'CONCACAF CHAMPIONS'],
   [/champions\s+league|liga\s+de\s+campeones/i, 'CHAMPIONS LEAGUE'],
   [/europa\s+league/i, 'EUROPA LEAGUE'],
   [/conference\s+league/i, 'CONFERENCE LEAGUE'],
   [/club\s+world\s+cup|mondiale\s+per\s+club/i, 'CLUB WORLD CUP'],
   [/copa\s+america/i, 'COPA AMERICA'],
   [/coppa\s+d['’]?africa|africa\s+cup|\bafcon\b/i, 'AFCON'],
+  [/concacaf\s+gold\s+cup|gold\s+cup/i, 'GOLD CUP'],
   [/nations\s+league/i, 'NATIONS LEAGUE'],
   [/fifa\s+world\s+cup|mondiali\s+(?:di\s+calcio|fifa|20\d{2})|coppa\s+del\s+mondo\s+(?:di\s+calcio|fifa)/i, 'MONDIALI'],
   [/\buefa\s+euro\b|\beuro\s*20\d{2}\b|europei\s+di\s+calcio/i, 'EURO'],
+  [/leagues\s+cup/i, 'LEAGUES CUP'],
+  [/u\.?s\.?\s+open\s+cup|us\s+open\s+cup/i, 'US OPEN CUP'],
+  [/canadian\s+championship/i, 'CANADIAN CHAMP'],
   [/major\s+league\s+soccer|\bmls\b/i, 'MLS'],
   [/copa\s+libertadores|libertadores/i, 'LIBERTADORES'],
   [/copa\s+sudamericana|sudamericana/i, 'SUDAMERICANA'],
+  [/saudi\s+king['’]?s?\s+cup|king['’]?s?\s+cup\s+of\s+champions|custodian\s+of\s+the\s+two\s+holy\s+mosques/i, 'SAUDI KINGS CUP'],
   [/saudi\s+pro|roshn\s+saudi/i, 'SAUDI PRO'],
+  [/copa\s+do\s+brasil/i, 'COPA DO BRASIL'],
   [/brasileir[aã]o|serie\s+a\s+brasile/i, 'BRASILEIRAO'],
+  [/copa\s+de\s+la\s+liga/i, 'COPA DE LA LIGA'],
+  [/copa\s+argentina/i, 'COPA ARGENTINA'],
   [/liga\s+profesional|superliga\s+argentina|primera\s+argentina/i, 'ARGENTINA'],
+  [/copa\s+mx/i, 'COPA MX'],
   [/liga\s+mx/i, 'LIGA MX'],
+  [/copa\s+colombia/i, 'COPA COLOMBIA'],
+  [/copa\s+chile/i, 'COPA CHILE'],
+  [/j[\s.-]?league\s+cup|levain\s+cup/i, 'J LEAGUE CUP'],
+  [/emperor['’]?s?\s+cup/i, 'EMPERORS CUP'],
   [/j1\s+league|j[\s-]?league/i, 'J1 LEAGUE'],
+  [/korea\s+cup|korean\s+fa\s+cup/i, 'KOREA CUP'],
+  [/australia\s+cup/i, 'AUSTRALIA CUP'],
   [/a[\s-]league/i, 'A-LEAGUE'],
+  [/johan\s+cru(?:y|ij)ff\s+(?:shield|schaal)|dutch\s+super\s*cup/i, 'DUTCH SUPERCUP'],
   [/knvb\s+beker/i, 'KNVB BEKER'],
   [/eerste\s+divisie/i, 'EERSTE DIVISIE'],
   [/eredivisie|campionato\s+olandese/i, 'EREDIVISIE'],
+  [/croky\s+cup|belgian\s+cup|coupe\s+de\s+belgique|beker\s+van\s+belgi[eë]/i, 'CROKY CUP'],
+  [/belgian\s+super\s*cup|supercup\s+belg/i, 'BELGIAN SUPERCUP'],
   [/challenger\s+pro\s+league/i, 'CHALLENGER PRO'],
   [/jupiler|belgian\s+pro\s+league|campionato\s+belga|\bpro\s+league\b/i, 'PRO LEAGUE'],
+  [/scottish\s+league\s+cup|viaplay\s+cup|premier\s+sports\s+cup|betfred\s+cup/i, 'SCOTTISH LEAGUE CUP'],
+  [/scottish\s+challenge\s+cup|spfl\s+trust\s+trophy/i, 'SCOTTISH CHALLENGE'],
+  [/scottish\s+(?:fa\s+)?cup/i, 'SCOTTISH CUP'],
   [/scottish\s+prem|premiership|\bspfl\b/i, 'SCOTTISH PREM'],
+  [/ta[cç]a\s+da\s+liga|allianz\s+cup|portuguese\s+league\s+cup/i, 'TACA DA LIGA'],
+  [/ta[cç]a\s+de\s+portugal|portuguese\s+cup/i, 'TACA DE PORTUGAL'],
+  [/superta[cç]a(?:\s+c[aâ]ndido)?/i, 'SUPERTACA PORTUGAL'],
   [/liga\s+portugal|primeira\s+liga/i, 'LIGA PORTUGAL'],
+  [/t[uü]rkiye\s+kupas[iı]|turkish\s+cup|coppa\s+di\s+turchia/i, 'TURKISH CUP'],
+  [/turkish\s+super\s*cup/i, 'TURKISH SUPERCUP'],
   [/s[uü]per\s*lig\b/i, 'SUPER LIG'],
+  [/swiss\s+cup|schweizer\s+cup|coppa\s+svizzera/i, 'SWISS CUP'],
   [/swiss\s+super\s+league|super\s+league\s+svizzera/i, 'SWISS SUPER LEAGUE'],
+  [/greek\s+(?:football\s+)?cup|coppa\s+di\s+grecia/i, 'GREEK CUP'],
   [/greek\s+super\s+league|super\s+league\s+grecia/i, 'GREEK SUPER LEAGUE'],
+  [/[oö]fb[\s-]*cup|austrian\s+cup/i, 'OFB CUP'],
   [/austrian\s+bundesliga|bundesliga\s+austria/i, 'AUSTRIAN BUNDESLIGA'],
+  [/danish\s+cup|dbu\s+pokalen|oddset\s+pokalen/i, 'DANISH CUP'],
   [/danish\s+superliga|superliga\s+danimarca/i, 'DANISH SUPERLIGA'],
+  [/polish\s+cup|puchar\s+polski/i, 'POLISH CUP'],
   [/ekstraklasa/i, 'EKSTRAKLASA'],
+  [/norwegian\s+(?:football\s+)?cup|nm\s+cupen/i, 'NORWEGIAN CUP'],
   [/eliteserien/i, 'ELITESERIEN'],
+  [/svenska\s+cupen|swedish\s+cup/i, 'SWEDISH CUP'],
   [/allsvenskan/i, 'ALLSVENSKAN'],
+  [/czech\s+cup|mol\s+cup/i, 'CZECH CUP'],
+  [/croatian\s+(?:football\s+)?cup/i, 'CROATIAN CUP'],
+  [/serbian\s+cup|kup\s+srbije/i, 'SERBIAN CUP'],
+  [/romanian\s+cup|cupa\s+rom[aâ]niei/i, 'ROMANIAN CUP'],
+  [/hungarian\s+cup|magyar\s+kupa/i, 'HUNGARIAN CUP'],
+  [/ukrainian\s+cup/i, 'UKRAINIAN CUP'],
+  [/coppa\s+italia(?:\s+serie\s*c)?/i, 'COPPA ITALIA'],
+  [/supercoppa/i, 'SUPERCOPPA'],
   [/serie\s+a\s+femminile/i, 'SERIE A FEMMINILE'],
   [/primavera\s*1/i, 'PRIMAVERA 1'],
   [/serie\s+b(?:kt)?\b/i, 'SERIE B'],
   [/serie\s+c\b|lega\s+pro/i, 'SERIE C'],
   [/serie\s+a\b/i, 'SERIE A'],
-  [/coppa\s+italia/i, 'COPPA ITALIA'],
-  [/supercoppa/i, 'SUPERCOPPA'],
   [/premier\s+league/i, 'PREMIER LEAGUE'],
   [/(?<!nations\s)(?<!world\s)(?<!european\s)(?<!rugby\s)(?<!tour\s)(?<!pga\s)(?<!open\s)(?<!players\s)\bchampionship\b/i, 'CHAMPIONSHIP'],
   [/league\s+one/i, 'LEAGUE ONE'],
   [/league\s+two/i, 'LEAGUE TWO'],
+  [/community\s+shield/i, 'COMMUNITY SHIELD'],
+  [/efl\s+trophy|vertu\s+trophy|bristol\s+street\s+motors/i, 'EFL TROPHY'],
   [/fa\s+cup/i, 'FA CUP'],
-  [/carabao\s+cup|efl\s+cup/i, 'CARABAO CUP'],
+  [/carabao\s+cup|efl\s+cup|english\s+league\s+cup/i, 'CARABAO CUP'],
+  [/supercopa\s+(?:de\s+)?espa[nñ]a|spanish\s+super\s*cup/i, 'SUPERCOPA ESPANA'],
   [/la\s*liga\s*2|laliga\s+hypermotion|segunda\s+divisi[oó]n/i, 'LALIGA 2'],
   [/la\s*liga/i, 'LALIGA'],
   [/copa\s+del\s+rey/i, 'COPA DEL REY'],
+  [/dfl[\s-]*supercup|german\s+super\s*cup/i, 'DFL SUPERCUP'],
   [/2\.\s*bundesliga|bundesliga\s*2/i, '2. BUNDESLIGA'],
   [/bundesliga/i, 'BUNDESLIGA'],
-  [/dfb\s*pokal/i, 'DFB POKAL'],
+  [/dfb[\s-]*pokal/i, 'DFB POKAL'],
+  [/troph[eé]e\s+des\s+champions|french\s+super\s*cup/i, 'TROPHEE DES CHAMPIONS'],
+  [/coupe\s+de\s+la\s+ligue|french\s+league\s+cup/i, 'COUPE DE LA LIGUE'],
   [/ligue\s+2/i, 'LIGUE 2'],
   [/ligue\s+1/i, 'LIGUE 1'],
   [/coupe\s+de\s+france/i, 'COUPE DE FRANCE'],
@@ -506,7 +563,13 @@ const THESPORTSDB_LEAGUE_DIRECTORY = {
     { label: 'SERIE A', id: '4332', leagueName: 'Italian Serie A', espnSlug: 'ita.1', priority: 100 },
     { label: 'SERIE B', id: '4394', leagueName: 'Italian Serie B', espnSlug: 'ita.2', priority: 84 },
     { label: 'COPPA ITALIA', id: '4506', leagueName: 'Coppa Italia', espnSlug: 'ita.coppa_italia', priority: 82 },
-    { label: 'SERIE C', id: '', leagueName: 'Italian Serie C', espnSlug: '', priority: 64 },
+    { label: 'SUPERCOPPA', id: '4507', leagueName: 'Supercoppa Italiana', espnSlug: '', priority: 78 },
+    { label: 'SERIE C', id: '4398', leagueName: 'Italian Serie C Girone C', espnSlug: '', priority: 64 },
+    { label: 'UEFA SUPER CUP', id: '', leagueName: 'UEFA Super Cup', aliases: ['UEFA Super Cup'], espnSlug: 'uefa.super_cup', country: '', priority: 88 },
+    { label: 'CLUB WORLD CUP', id: '', leagueName: 'FIFA Club World Cup', aliases: ['Club World Cup', 'FIFA Club World Cup'], espnSlug: 'fifa.cwc', country: '', priority: 86 },
+    { label: 'AFC CHAMPIONS', id: '', leagueName: 'AFC Champions League', aliases: ['AFC Champions League Elite'], espnSlug: 'afc.champions', priority: 72 },
+    { label: 'CAF CHAMPIONS', id: '', leagueName: 'CAF Champions League', aliases: ['CAF Champions League'], espnSlug: 'caf.champions', priority: 68 },
+    { label: 'CONCACAF CHAMPIONS', id: '', leagueName: 'CONCACAF Champions Cup', aliases: ['CONCACAF Champions League'], espnSlug: 'concacaf.champions', priority: 68 },
     { label: 'CHAMPIONS', id: '4480', leagueName: 'UEFA Champions League', espnSlug: 'uefa.champions', priority: 98 },
     { label: 'EUROPA LEAGUE', id: '4481', leagueName: 'UEFA Europa League', espnSlug: 'uefa.europa', priority: 94 },
     { label: 'CONFERENCE', id: '5071', leagueName: 'UEFA Europa Conference League', espnSlug: 'uefa.europa.conf', priority: 90 },
@@ -514,33 +577,86 @@ const THESPORTSDB_LEAGUE_DIRECTORY = {
     { label: 'CHAMPIONSHIP', id: '4329', leagueName: 'English League Championship', espnSlug: 'eng.2', priority: 72 },
     { label: 'LEAGUE ONE', id: '4396', leagueName: 'English League 1', espnSlug: 'eng.3', priority: 52 },
     { label: 'LEAGUE TWO', id: '4397', leagueName: 'English League 2', espnSlug: 'eng.4', priority: 50 },
-    { label: 'FA CUP', id: '4482', leagueName: 'FA Cup', espnSlug: 'eng.fa', priority: 74 },
-    { label: 'CARABAO CUP', id: '4570', leagueName: 'EFL Cup', espnSlug: 'eng.league_cup', priority: 66 },
+    { label: 'COMMUNITY SHIELD', id: '', leagueName: 'FA Community Shield', aliases: ['English Community Shield', 'Community Shield'], espnSlug: 'eng.charity', country: 'England', priority: 70 },
+    { label: 'EFL TROPHY', id: '4847', leagueName: 'EFL Trophy', espnSlug: 'eng.trophy', country: 'England', priority: 52 },
+    { label: 'FA CUP', id: '4482', leagueName: 'FA Cup', espnSlug: 'eng.fa', country: 'England', priority: 74 },
+    { label: 'CARABAO CUP', id: '4570', leagueName: 'EFL Cup', aliases: ['Carabao Cup', 'English League Cup'], espnSlug: 'eng.league_cup', country: 'England', priority: 66 },
+    { label: 'SUPERCOPA ESPANA', id: '', leagueName: 'Supercopa de Espana', aliases: ['Spanish Super Cup'], espnSlug: 'esp.super_cup', country: 'Spain', priority: 70 },
     { label: 'LALIGA 2', id: '4400', leagueName: 'Spanish La Liga 2', espnSlug: 'esp.2', priority: 60 },
     { label: 'LALIGA', id: '4335', leagueName: 'Spanish La Liga', espnSlug: 'esp.1', priority: 88 },
-    { label: 'COPA DEL REY', id: '4504', leagueName: 'Copa del Rey', espnSlug: 'esp.copa_del_rey', priority: 68 },
+    { label: 'COPA DEL REY', id: '4483', leagueName: 'Copa del Rey', espnSlug: 'esp.copa_del_rey', country: 'Spain', priority: 68 },
+    { label: 'DFL SUPERCUP', id: '', leagueName: 'DFL-Supercup', aliases: ['German Super Cup', 'DFL Supercup'], espnSlug: 'ger.super_cup', country: 'Germany', priority: 68 },
     { label: '2. BUNDESLIGA', id: '4399', leagueName: 'German 2. Bundesliga', espnSlug: 'ger.2', priority: 58 },
+    { label: 'OFB CUP', id: '', leagueName: 'Austrian Cup', aliases: ['OFB-Cup', 'OFB Cup', 'Uniqa OFB Cup'], country: 'Austria', priority: 52 },
     { label: 'AUSTRIAN BUNDESLIGA', id: '4621', leagueName: 'Austrian Football Bundesliga', espnSlug: 'aut.1', priority: 56 },
     { label: 'BUNDESLIGA', id: '4331', leagueName: 'German Bundesliga', espnSlug: 'ger.1', priority: 86 },
-    { label: 'DFB POKAL', id: '4505', leagueName: 'DFB-Pokal', espnSlug: 'ger.dfb_pokal', priority: 66 },
+    { label: 'DFB POKAL', id: '4488', leagueName: 'DFB-Pokal', espnSlug: 'ger.dfb_pokal', country: 'Germany', priority: 66 },
+    { label: 'TROPHEE DES CHAMPIONS', id: '', leagueName: 'Trophee des Champions', aliases: ['French Super Cup'], country: 'France', priority: 66 },
+    { label: 'COUPE DE LA LIGUE', id: '', leagueName: 'Coupe de la Ligue', aliases: ['French League Cup'], espnSlug: 'fra.coupe_de_la_ligue', country: 'France', priority: 60 },
     { label: 'LIGUE 2', id: '4401', leagueName: 'French Ligue 2', espnSlug: 'fra.2', priority: 54 },
     { label: 'LIGUE 1', id: '4334', leagueName: 'French Ligue 1', espnSlug: 'fra.1', priority: 84 },
-    { label: 'COUPE DE FRANCE', id: '4503', leagueName: 'Coupe de France', espnSlug: 'fra.coupe_de_france', priority: 62 },
+    { label: 'COUPE DE FRANCE', id: '4484', leagueName: 'Coupe de France', espnSlug: 'fra.coupe_de_france', country: 'France', priority: 62 },
+    { label: 'DUTCH SUPERCUP', id: '', leagueName: 'Johan Cruyff Shield', aliases: ['Johan Cruijff Schaal', 'Dutch Super Cup'], country: 'Netherlands', priority: 60 },
+    { label: 'KNVB BEKER', id: '4902', leagueName: 'Dutch KNVB Cup', espnSlug: 'ned.cup', country: 'Netherlands', priority: 62 },
     { label: 'EREDIVISIE', id: '4337', leagueName: 'Dutch Eredivisie', espnSlug: 'ned.1', priority: 76 },
-    { label: 'EERSTE DIVISIE', id: '4402', leagueName: 'Dutch Eerste Divisie', espnSlug: 'ned.2', priority: 50 },
+    { label: 'EERSTE DIVISIE', id: '4641', leagueName: 'Dutch Eerste Divisie', espnSlug: 'ned.2', priority: 50 },
+    { label: 'BELGIAN SUPERCUP', id: '', leagueName: 'Belgian Super Cup', country: 'Belgium', priority: 56 },
+    { label: 'CROKY CUP', id: '', leagueName: 'Belgian Cup', aliases: ['Croky Cup', 'Beker van Belgie'], espnSlug: 'bel.cup', country: 'Belgium', priority: 58 },
+    { label: 'CHALLENGER PRO', id: '4623', leagueName: 'Belgian Challenger Pro League', country: 'Belgium', priority: 50 },
     { label: 'PRO LEAGUE', id: '4338', leagueName: 'Belgian Pro League', espnSlug: 'bel.1', priority: 74 },
+    { label: 'TACA DA LIGA', id: '', leagueName: 'Portuguese League Cup', aliases: ['Taca da Liga', 'Allianz Cup'], espnSlug: 'por.taca.portugal', country: 'Portugal', priority: 64 },
+    { label: 'SUPERTACA PORTUGAL', id: '', leagueName: 'Supertaca Candido de Oliveira', aliases: ['Portuguese Super Cup'], country: 'Portugal', priority: 60 },
+    { label: 'TACA DE PORTUGAL', id: '', leagueName: 'Taca de Portugal', aliases: ['Portuguese Cup'], espnSlug: 'por.taca.portugal', country: 'Portugal', priority: 64 },
     { label: 'LIGA PORTUGAL', id: '4344', leagueName: 'Portuguese Primeira Liga', espnSlug: 'por.1', priority: 72 },
+    { label: 'SCOTTISH LEAGUE CUP', id: '', leagueName: 'Scottish League Cup', aliases: ['Premier Sports Cup', 'Scottish Cup League'], espnSlug: 'sco.cis', country: 'Scotland', priority: 62 },
+    { label: 'SCOTTISH CHALLENGE', id: '', leagueName: 'Scottish Challenge Cup', country: 'Scotland', priority: 52 },
+    { label: 'SCOTTISH CUP', id: '4723', leagueName: 'Scottish FA Cup', espnSlug: 'sco.tennents', country: 'Scotland', priority: 64 },
     { label: 'SCOTTISH PREM', id: '4330', leagueName: 'Scottish Premier League', espnSlug: 'sco.1', priority: 68 },
+    { label: 'TURKISH SUPERCUP', id: '', leagueName: 'Turkish Super Cup', country: 'Turkey', priority: 58 },
+    { label: 'TURKISH CUP', id: '', leagueName: 'Turkish Cup', aliases: ['Turkiye Kupasi'], espnSlug: 'tur.cup', country: 'Turkey', priority: 60 },
     { label: 'SUPER LIG', id: '4339', leagueName: 'Turkish Super Lig', espnSlug: 'tur.1', priority: 64 },
+    { label: 'GREEK CUP', id: '', leagueName: 'Greek Football Cup', aliases: ['Greek Cup'], country: 'Greece', priority: 54 },
     { label: 'GREEK SUPER LEAGUE', id: '4336', leagueName: 'Greek Superleague Greece', espnSlug: 'gre.1', priority: 60 },
+    { label: 'SWISS CUP', id: '', leagueName: 'Swiss Cup', aliases: ['Schweizer Cup'], country: 'Switzerland', priority: 52 },
     { label: 'SWISS SUPER LEAGUE', id: '4675', leagueName: 'Swiss Super League', espnSlug: 'sui.1', priority: 58 },
+    { label: 'POLISH CUP', id: '', leagueName: 'Polish Cup', aliases: ['Puchar Polski'], country: 'Poland', priority: 52 },
+    { label: 'EKSTRAKLASA', id: '4422', leagueName: 'Polish Ekstraklasa', country: 'Poland', priority: 56 },
+    { label: 'DANISH CUP', id: '', leagueName: 'Danish Cup', aliases: ['DBU Pokalen', 'Oddset Pokalen'], country: 'Denmark', priority: 52 },
+    { label: 'DANISH SUPERLIGA', id: '4340', leagueName: 'Danish Superliga', country: 'Denmark', priority: 56 },
+    { label: 'NORWEGIAN CUP', id: '', leagueName: 'Norwegian Football Cup', aliases: ['NM Cupen', 'Norwegian Cup'], country: 'Norway', priority: 50 },
+    { label: 'ELITESERIEN', id: '4358', leagueName: 'Norwegian Eliteserien', country: 'Norway', priority: 54 },
+    { label: 'SWEDISH CUP', id: '', leagueName: 'Svenska Cupen', aliases: ['Swedish Cup'], country: 'Sweden', priority: 50 },
+    { label: 'ALLSVENSKAN', id: '4347', leagueName: 'Swedish Allsvenskan', country: 'Sweden', priority: 54 },
+    { label: 'CZECH CUP', id: '', leagueName: 'Czech Cup', aliases: ['MOL Cup'], country: 'Czech Republic', priority: 48 },
+    { label: 'CROATIAN CUP', id: '', leagueName: 'Croatian Football Cup', aliases: ['Croatian Cup'], country: 'Croatia', priority: 48 },
+    { label: 'SERBIAN CUP', id: '', leagueName: 'Serbian Cup', aliases: ['Kup Srbije'], country: 'Serbia', priority: 48 },
+    { label: 'ROMANIAN CUP', id: '', leagueName: 'Cupa Romaniei', aliases: ['Romanian Cup'], country: 'Romania', priority: 48 },
+    { label: 'HUNGARIAN CUP', id: '', leagueName: 'Magyar Kupa', aliases: ['Hungarian Cup'], country: 'Hungary', priority: 48 },
+    { label: 'UKRAINIAN CUP', id: '', leagueName: 'Ukrainian Cup', country: 'Ukraine', priority: 48 },
+    { label: 'LEAGUES CUP', id: '', leagueName: 'Leagues Cup', espnSlug: 'concacaf.leagues_cup', country: 'USA', priority: 64 },
+    { label: 'US OPEN CUP', id: '', leagueName: 'US Open Cup', espnSlug: 'usa.open', country: 'USA', priority: 56 },
+    { label: 'CANADIAN CHAMP', id: '', leagueName: 'Canadian Championship', country: 'Canada', priority: 52 },
     { label: 'MLS', id: '4346', leagueName: 'American Major League Soccer', espnSlug: 'usa.1', priority: 70 },
+    { label: 'SAUDI KINGS CUP', id: '', leagueName: 'King Cup of Champions', aliases: ['Saudi King Cup', 'Kings Cup'], country: 'Saudi Arabia', priority: 60 },
     { label: 'SAUDI PRO', id: '4668', leagueName: 'Saudi-Arabian Pro League', espnSlug: 'ksa.1', priority: 64 },
+    { label: 'COPA DO BRASIL', id: '', leagueName: 'Copa do Brasil', espnSlug: 'bra.copa_do_brasil', country: 'Brazil', priority: 62 },
     { label: 'BRASILEIRAO', id: '4351', leagueName: 'Brazilian Serie A', espnSlug: 'bra.1', priority: 62 },
+    { label: 'COPA DE LA LIGA', id: '', leagueName: 'Copa de la Liga Profesional', aliases: ['Copa de la Liga'], country: 'Argentina', priority: 58 },
+    { label: 'COPA ARGENTINA', id: '', leagueName: 'Copa Argentina', espnSlug: 'arg.copa', country: 'Argentina', priority: 58 },
     { label: 'ARGENTINA', id: '4406', leagueName: 'Argentinian Primera Division', espnSlug: 'arg.1', priority: 60 },
+    { label: 'COPA MX', id: '', leagueName: 'Copa MX', country: 'Mexico', priority: 52 },
     { label: 'LIGA MX', id: '4350', leagueName: 'Mexican Primera League', espnSlug: 'mex.1', priority: 58 },
-    { label: 'LIBERTADORES', id: '4403', leagueName: 'Copa Libertadores', espnSlug: 'conmebol.libertadores', priority: 70 },
+    { label: 'COPA COLOMBIA', id: '', leagueName: 'Copa Colombia', country: 'Colombia', priority: 48 },
+    { label: 'COPA CHILE', id: '', leagueName: 'Copa Chile', country: 'Chile', priority: 48 },
+    { label: 'J LEAGUE CUP', id: '', leagueName: 'J.League Cup', aliases: ['J League Cup', 'Levain Cup', 'YBC Levain Cup'], country: 'Japan', priority: 54 },
+    { label: 'EMPERORS CUP', id: '', leagueName: 'Emperor Cup', aliases: ['Emperors Cup'], country: 'Japan', priority: 54 },
+    { label: 'KOREA CUP', id: '', leagueName: 'Korean FA Cup', aliases: ['Korea Cup'], country: 'South Korea', priority: 50 },
+    { label: 'AUSTRALIA CUP', id: '', leagueName: 'Australia Cup', country: 'Australia', priority: 50 },
+    { label: 'LIBERTADORES', id: '4724', leagueName: 'Copa Libertadores', espnSlug: 'conmebol.libertadores', priority: 70 },
     { label: 'SUDAMERICANA', id: '4725', leagueName: 'Copa Sudamericana', espnSlug: 'conmebol.sudamericana', priority: 62 },
+    { label: 'GOLD CUP', id: '', leagueName: 'CONCACAF Gold Cup', espnSlug: 'concacaf.gold', priority: 68 },
+    { label: 'COPA AMERICA', id: '', leagueName: 'Copa America', espnSlug: 'conmebol.america', priority: 84 },
+    { label: 'AFCON', id: '', leagueName: 'Africa Cup of Nations', aliases: ['AFCON'], espnSlug: 'caf.nations', priority: 76 },
     { label: 'NATIONS LEAGUE', id: '4490', leagueName: 'UEFA Nations League', espnSlug: 'uefa.nations', priority: 86 },
     { label: 'MONDIALI', id: '4429', leagueName: 'FIFA World Cup', espnSlug: 'fifa.world', priority: 99 },
     { label: 'EURO', id: '4502', leagueName: 'UEFA European Championships', espnSlug: 'uefa.euro', priority: 97 },
@@ -719,13 +835,22 @@ export const NETWORK_THEMES = {
   },
   COMO_TV: {
     label: 'Como TV',
-    bg: 'linear-gradient(135deg, #FFFFFF 0%, #F4F8FF 58%, #FFFFFF 100%)',
+    bg: 'linear-gradient(135deg, #F1F5FA 0%, #E4ECF8 58%, #ECF1F9 100%)',
     beamPrimary: 'rgba(0, 87, 184, 0.08)',
     beamSecondary: 'rgba(44, 181, 255, 0.05)',
     topLine: 'linear-gradient(90deg, #0057B8 0%, #2CB5FF 100%)',
     border: 'rgba(0, 87, 184, 0.34)',
     progress: 'linear-gradient(90deg, #0057B8 0%, #2CB5FF 100%)',
     isLight: true,
+  },
+  MEDIASET: {
+    label: 'Mediaset',
+    bg: 'linear-gradient(135deg, #061A4A 0%, #0A378A 58%, #1060C8 100%)',
+    beamPrimary: 'rgba(52, 168, 255, 0.34)',
+    beamSecondary: 'rgba(255, 196, 0, 0.16)',
+    topLine: 'linear-gradient(90deg, #22A6FF 0%, #FFFFFF 55%, #22A6FF 100%)',
+    border: 'rgba(52, 168, 255, 0.44)',
+    progress: 'linear-gradient(90deg, #22A6FF 0%, #00E5FF 100%)',
   },
   OTHER: {
     label: 'Sport',
@@ -789,6 +914,8 @@ const loadedTheSportsDbRosters = new Set();
 const inFlightTheSportsDbRosters = new Map();
 const theSportsDbLeagueByIdCache = new Map();
 const inFlightTheSportsDbLeagueById = new Map();
+const theSportsDbCountryLeaguesCache = new Map();
+const inFlightTheSportsDbCountryLeagues = new Map();
 let allTheSportsDbLeaguesCache = null;
 let inFlightAllTheSportsDbLeagues = null;
 const inFlightTeamLookups = new Map();
@@ -857,6 +984,7 @@ export function clearSportsCache() {
   loadedEspnRosters.clear();
   loadedTheSportsDbRosters.clear();
   theSportsDbLeagueByIdCache.clear();
+  theSportsDbCountryLeaguesCache.clear();
   allTheSportsDbLeaguesCache = null;
   try {
     localStorage.removeItem(STORAGE_ARTWORK_CACHE_KEY);
@@ -964,17 +1092,17 @@ export function isExcludedEntertainmentOrCinema(item) {
   return false;
 }
 
-// ONLY the 7 Italian FTA generalist channels that actually broadcast live sporting events
-// (STRICTLY EXCLUDES Canale 9 / Nove, Rete 4, La7, Cielo, Real Time, DMAX, Lazio TV, Sky Uno, news/cinema/kids)
-const FTA_LIVE_SPORT_CAPABLE_RE =
-  /\b(rai\s*[123]|rai\s*uno|rai\s*due|rai\s*tre|canale\s*5|italia\s*1|tv\s*8|tv8|20\s*mediaset|mediaset\s*20)\b/i;
+// Broad generalist FTA channels (Mediaset, Rai, TV8, Nove, La7, Cielo, DMAX, RSI, international FTA)
+const FTA_LIVE_SPORT_CAPABLE_RE = GENERALIST_LIVE_SPORT_CAPABLE_RE;
 
 export function isFreeToAirChannel(item) {
   if (!item || !item.streamUrl) return false;
   const title = String(item.title || '');
   const cat = String(item.category || '');
-  if (CINEMA_ENTERTAINMENT_RE.test(cat) || CINEMA_ENTERTAINMENT_RE.test(title)) return false;
-  // Match strictly on channel TITLE (never category) so random channels in an "Italia" folder never leak in!
+  // Exclude pure cinema/kids/news/adult channels by title or non-generalist pure-movie folder,
+  // while keeping Rete 4, Italia 2, Mediaset Extra, La7, Nove, Cielo, DMAX eligible for live sport detection!
+  if (PURE_NON_SPORT_CHANNEL_RE.test(title)) return false;
+  if (PURE_NON_SPORT_CHANNEL_RE.test(cat) && !FTA_LIVE_SPORT_CAPABLE_RE.test(title)) return false;
   return FTA_LIVE_SPORT_CAPABLE_RE.test(title);
 }
 
@@ -991,27 +1119,76 @@ export function isSportsChannel(item) {
   return false;
 }
 
-export function isLiveSportProgram(epgTitle = '', epgDesc = '', isSportCategoryChannel = false, channelTitle = '') {
+function isKnownTeamPairOnGeneralist(parsedTeams, rawTitle, channelTitle, epgCategory = '') {
+  if (!parsedTeams) return false;
+  const sportFromContext = detectSportSlug(`${rawTitle} ${epgCategory}`);
+  if (sportFromContext !== 'other' && !UNSUPPORTED_LOGO_SPORTS.has(sportFromContext)) {
+    return true;
+  }
+  const hNorm = normalizeTeamKey(parsedTeams.homeTeam);
+  const aNorm = normalizeTeamKey(parsedTeams.awayTeam);
+  const hStrip = stripClubAffixes(hNorm);
+  const aStrip = stripClubAffixes(aNorm);
+  const sportsToCheck = ['football', 'basketball', 'volleyball', 'rugby'];
+  for (let i = 0; i < sportsToCheck.length; i++) {
+    const sp = sportsToCheck[i];
+    const aliases = TEAM_SEARCH_ALIASES_BY_SPORT[sp] || {};
+    const hKnown = Boolean(aliases[hNorm] || aliases[hStrip] || CLUB_COLORS[hNorm] || CLUB_COLORS[hStrip]);
+    const aKnown = Boolean(aliases[aNorm] || aliases[aStrip] || CLUB_COLORS[aNorm] || CLUB_COLORS[aStrip]);
+    if (hKnown && aKnown) return true;
+    if ((hKnown || aKnown) && sp === 'football' && (aliases[hNorm] || aliases[hStrip] || aliases[aNorm] || aliases[aStrip])) {
+      // Allow Italian/European top club vs lesser opponent (e.g. Coppa Italia lower-league opponent!)
+      return true;
+    }
+  }
+  // Check cached API team crests too
+  if (lookupCachedTeamRecord(parsedTeams.homeTeam, 'football') || lookupCachedTeamRecord(parsedTeams.awayTeam, 'football')) {
+    return true;
+  }
+  return false;
+}
+
+export function isLiveSportProgram(epgTitle = '', epgDesc = '', isSportCategoryChannel = false, channelTitle = '', epgCategory = '') {
   const title = String(epgTitle || '').trim();
+  const desc = String(epgDesc || '').trim();
+  const cat = String(epgCategory || '').trim();
   if (!title || isNoProgrammingEpgTitle(title, channelTitle)) return false;
-  if (CINEMA_ENTERTAINMENT_RE.test(title)) return false;
+  if (PURE_NON_SPORT_CHANNEL_RE.test(title) || /\b(?:film|fiction|soap|telenovela|quiz|game\s*show|variet[aà]|talk\s*show|telegiornale)\b/i.test(title)) {
+    return false;
+  }
   if (NON_LIVE_OR_NON_SPORT_PROGRAM_RE.test(title)) return false;
 
-  if (isSportCategoryChannel) {
-    // Dedicated sports channels: STRICTLY require either:
-    // 1) A validated 2-team matchup (e.g. "Inter - Milan", "Lakers vs Celtics", "Perugia - Trentino"), OR
-    // 2) An unmistakable live competitive sporting session (F1/MotoGP GP/Qualifiche/Prove Libere, Tennis ATP/WTA/Slam, Cycling race, Winter/Golf/UFC live session, Diretta Gol).
-    // NEVER pass generic talk shows, magazines, interviews, replays, or bare "Live"/"Diretta" titles!
-    if (parseMatchTeamsOnly(title)) return true;
-    if (LIVE_COMPETITIVE_SPORT_SESSION_RE.test(title)) return true;
+  const parsedTeams = parseMatchTeamsOnly(title, channelTitle);
+  const hasExplicitLiveMatchOrCup = Boolean(parsedTeams || LIVE_COMPETITIVE_SPORT_SESSION_RE.test(title) || STRICT_FTA_SPORT_PROGRAM_RE.test(title));
+
+  // Block sports-news/studio magazines like "Sport Mediaset", "Speciale" unless an actual live match or tournament session is inside
+  if (NEWS_MAGAZINE_SHOW_WITHOUT_MATCH_RE.test(title) && !hasExplicitLiveMatchOrCup) {
     return false;
   }
 
-  // Generalist FTA channels (ONLY Rai 1-3, Canale 5, Italia 1, TV8, 20 Mediaset):
-  // STRICTLY require an unmistakable live sporting event keyword in the program title itself!
-  // NEVER accept Canale 9 / Nove / Rete 4 / La7 / quiz / game shows / talk shows / hyphenated non-sport shows!
-  if (channelTitle && !FTA_LIVE_SPORT_CAPABLE_RE.test(channelTitle)) return false;
-  return STRICT_FTA_SPORT_PROGRAM_RE.test(title);
+  if (isSportCategoryChannel) {
+    // Dedicated sports channels: accept ALL genuine live sporting events across any sport
+    // (2-team matchups, competitive non-team sessions, or named live sport programs not blocked as news/replay/talk)
+    if (parsedTeams) return true;
+    if (LIVE_COMPETITIVE_SPORT_SESSION_RE.test(title)) return true;
+    if (SPORT_PROGRAM_RE.test(title)) return true;
+    if (cat && /\b(?:sport|calcio|football|basket|volley|tennis|motori|golf|rugby|cycling)\b/i.test(cat)) return true;
+    return false;
+  }
+
+  // Generalist TV channels (Mediaset, Rai, TV8, Nove, La7, Cielo, DMAX, RSI, international FTA):
+  // Accept unmistakable live sport events, OR EPG tagged Sport/Calcio with non-excluded title,
+  // OR known sports matchup (e.g. "Napoli - Fiorentina", "Italia - Francia", "Coppa Italia: ...")
+  if (channelTitle && !FTA_LIVE_SPORT_CAPABLE_RE.test(channelTitle) && !SPORT_CHANNEL_RE.test(channelTitle)) return false;
+  if (STRICT_FTA_SPORT_PROGRAM_RE.test(title)) return true;
+  if (LIVE_COMPETITIVE_SPORT_SESSION_RE.test(title)) return true;
+  if (cat && /\b(?:sport|calcio|football|soccer|basket|volley|tennis|motori|ciclismo|rugby)\b/i.test(cat)) return true;
+  if (parsedTeams && isKnownTeamPairOnGeneralist(parsedTeams, title, channelTitle, cat)) return true;
+  // Secondary guard: only check description for unmistakable Coppa Italia / Champions / MotoGP / F1 when title contains a sport word or broadcaster event prefix
+  if (desc && /\b(coppa\s+italia|champions\s+league|europa\s+league|conference\s+league|sei\s+nazioni)\b/i.test(desc) && (SPORT_PROGRAM_RE.test(title) || /\bdiretta\b/i.test(title))) {
+    return true;
+  }
+  return false;
 }
 
 export function detectSportSlug(text = '') {
@@ -1074,6 +1251,8 @@ export function detectBroadcaster(channelName = '', categoryName = '', programTi
   if (/apple\s*tv|\bmls\b/.test(txt)) return 'APPLE_TV_MLS';
   if (/eurosport/.test(txt)) return 'EUROSPORT';
   if (/rai\s*sport|raisport/.test(txt)) return 'RAI_SPORT';
+  if (/\b(?:canale\s*5|italia\s*[12]|italia\s*due|rete\s*4|20\s*mediaset|mediaset\s*20|mediaset\s*extra|mediaset)\b/.test(txt)) return 'MEDIASET';
+  if (/\brai\s*[123]|rai\s*(?:uno|due|tre)\b/.test(txt)) return 'RAI_SPORT';
   if (/\bcomo\s*tv\b|\bcomotv\b|\bmola\s*tv\b/.test(txt)) return 'COMO_TV';
   if (/\bespn\b/.test(txt)) return 'ESPN';
   return 'OTHER';
@@ -1136,10 +1315,10 @@ export function detectCompetition(text = '', sportSlug = '') {
 }
 
 const LEADING_PREFIX_RE =
-  /^\s*(?:diretta|live|in\s+diretta|calcio|basket|pallacanestro|volley|pallavolo|rugby|hockey|baseball|handball|pallamano|tennis|golf|sport|serie\s*a\s*(?:enilive|tim|unipolsai|basket|calcio|femminile)?|serie\s*a1(?:\s*tigot[aà]|\s*femminile|\s*volley)?|serie\s*b(?:kt)?|serie\s*c(?:\s*now)?|superlega(?:\s*credem\s*banca)?|lba(?:\s*serie\s*a)?|uefa\s*champions\s*league|champions\s*league|uefa\s*europa\s*league|europa\s*league|conference\s*league|premier\s*league|efl\s*championship|championship|la\s*liga(?:\s*ea\s*sports)?|laliga(?:\s*2)?|2\.\s*bundesliga|bundesliga|ligue\s*[12]|eredivisie|coppa\s*italia(?:\s*frecciarossa)?|supercoppa(?:\s*italiana)?|fa\s*cup|carabao\s*cup|copa\s*del\s*rey|dfb\s*pokal|coupe\s*de\s*france|nba|wnba|eurolega|euroleague|eurocup|liga\s*endesa|acb|cev\s*champions\s*league|vnl|plusliga|sei\s*nazioni|six\s*nations|urc|top\s*14|nhl|nfl|mlb|dazn(?:\s*\d+)?|sky\s*sport(?:\s*(?:uno|calcio|arena|max|action|nba|tennis|f1|motogp|golf|24|25[1-9]))?|sky\s*calcio(?:\s*\d+)?|prime\s*video(?:\s*sport)?|eurosport(?:\s*\d+)?|rai\s*sport(?:\s*\+?\s*hd)?)\s*(?:[:|]|[-–—]\s+)/i;
+  /^\s*(?:diretta|live|in\s+diretta|calcio|basket|pallacanestro|volley|pallavolo|rugby|hockey|baseball|handball|pallamano|tennis|golf|sport\s*mediaset|studio\s*sport|sport|serie\s*a\s*(?:enilive|tim|unipolsai|basket|calcio|femminile)?|serie\s*a1(?:\s*tigot[aà]|\s*femminile|\s*volley)?|serie\s*b(?:kt)?|serie\s*c(?:\s*now)?|superlega(?:\s*credem\s*banca)?|lba(?:\s*serie\s*a)?|uefa\s*(?:champions\s*league|europa\s*league|conference\s*league|super\s*cup)|champions\s*league|europa\s*league|conference\s*league|club\s*world\s*cup|premier\s*league|efl\s*(?:championship|cup|trophy)|championship|la\s*liga(?:\s*ea\s*sports)?|laliga(?:\s*2)?|2\.\s*bundesliga|bundesliga|ligue\s*[12]|eredivisie|knvb\s*beker|coppa\s*italia(?:\s*frecciarossa)?|supercoppa(?:\s*italiana)?|fa\s*(?:cup|community\s*shield)|community\s*shield|carabao\s*cup|copa\s*del\s*rey|supercopa(?:\s*de)?\s*espa[nñ]a|dfb\s*pokal|dfl[\s-]*supercup|coupe\s*de\s*france|coupe\s*de\s*la\s*ligue|troph[eé]e\s*des\s*champions|ta[cç]a\s*da\s*liga|ta[cç]a\s*de\s*portugal|superta[cç]a|allianz\s*cup|scottish\s*(?:league\s*cup|cup|challenge\s*cup)|croky\s*cup|[oö]fb[\s-]*cup|swiss\s*cup|puchar\s*polski|polish\s*cup|dbu\s*pokalen|danish\s*cup|nm\s*cupen|norwegian\s*cup|svenska\s*cupen|swedish\s*cup|greek\s*cup|turkish\s*cup|t[uü]rkiye\s*kupas[iı]|czech\s*cup|mol\s*cup|croatian\s*cup|serbian\s*cup|romanian\s*cup|cupa\s*rom[aâ]niei|hungarian\s*cup|magyar\s*kupa|ukrainian\s*cup|copa\s*do\s*brasil|copa\s*argentina|copa\s*de\s*la\s*liga|copa\s*mx|leagues\s*cup|us\s*open\s*cup|canadian\s*championship|j[\s.-]?league\s*cup|levain\s*cup|emperor['’]?s?\s*cup|korea\s*cup|saudi\s*king['’]?s?\s*cup|australia\s*cup|nba|wnba|eurolega|euroleague|eurocup|liga\s*endesa|acb|cev\s*champions\s*league|vnl|plusliga|sei\s*nazioni|six\s*nations|urc|top\s*14|nhl|nfl|mlb|dazn(?:\s*\d+)?|sky\s*sport(?:\s*(?:uno|calcio|arena|max|action|nba|tennis|f1|motogp|golf|24|25[1-9]))?|sky\s*calcio(?:\s*\d+)?|prime\s*video(?:\s*sport)?|eurosport(?:\s*\d+)?|rai\s*sport(?:\s*\+?\s*hd)?|canale\s*5|italia\s*1|20\s*mediaset|mediaset)\s*(?:[:|]|[-–—]\s+)/i;
 
 const TRAILING_COMP_SUFFIX_RE =
-  /\s*(?:[,|·•\-–—]\s*|\s+)(?:serie\s*a\s*(?:enilive|tim|unipolsai|basket|calcio|femminile)?|serie\s*a1(?:\s*tigot[aà]|\s*femminile|\s*volley)?|serie\s*b(?:kt)?|serie\s*c(?:\s*now)?|superlega(?:\s*credem\s*banca)?|lba(?:\s*serie\s*a)?|uefa\s*champions\s*league|champions\s*league|uefa\s*europa\s*league|europa\s*league|conference\s*league|premier\s*league|efl\s*championship|championship|la\s*liga(?:\s*ea\s*sports)?|laliga(?:\s*2)?|2\.\s*bundesliga|bundesliga|ligue\s*[12]|eredivisie|pro\s*league|coppa\s*italia(?:\s*frecciarossa)?|supercoppa(?:\s*italiana)?|fa\s*cup|carabao\s*cup|copa\s*del\s*rey|dfb\s*pokal|coupe\s*de\s*france|nba|wnba|eurolega|euroleague|eurocup|liga\s*endesa|acb|cev\s*champions\s*league|vnl|sei\s*nazioni|six\s*nations|urc|top\s*14|nhl|nfl|mlb|mls|diretta|live|hd|4k|fhd|uhd|replica|differita|giornata\s*\d+|\d+[ª°]?\s*giornata)\s*$/i;
+  /\s*(?:[,|·•\-–—]\s*|\s+)(?:serie\s*a\s*(?:enilive|tim|unipolsai|basket|calcio|femminile)?|serie\s*a1(?:\s*tigot[aà]|\s*femminile|\s*volley)?|serie\s*b(?:kt)?|serie\s*c(?:\s*now)?|superlega(?:\s*credem\s*banca)?|lba(?:\s*serie\s*a)?|uefa\s*(?:champions\s*league|europa\s*league|conference\s*league|super\s*cup)|champions\s*league|europa\s*league|conference\s*league|premier\s*league|efl\s*(?:championship|cup|trophy)|championship|la\s*liga(?:\s*ea\s*sports)?|laliga(?:\s*2)?|2\.\s*bundesliga|bundesliga|ligue\s*[12]|eredivisie|knvb\s*beker|pro\s*league|coppa\s*italia(?:\s*frecciarossa)?|supercoppa(?:\s*italiana)?|fa\s*cup|carabao\s*cup|copa\s*del\s*rey|dfb\s*pokal|coupe\s*de\s*france|coupe\s*de\s*la\s*ligue|ta[cç]a\s*da\s*liga|ta[cç]a\s*de\s*portugal|scottish\s*(?:league\s*cup|cup)|croky\s*cup|[oö]fb[\s-]*cup|swiss\s*cup|svenska\s*cupen|copa\s*do\s*brasil|copa\s*argentina|leagues\s*cup|us\s*open\s*cup|nba|wnba|eurolega|euroleague|eurocup|liga\s*endesa|acb|cev\s*champions\s*league|vnl|sei\s*nazioni|six\s*nations|urc|top\s*14|nhl|nfl|mlb|mls|diretta|live|hd|4k|fhd|uhd|replica|differita|giornata\s*\d+|\d+[ª°]?\s*giornata)\s*$/i;
 
 function cleanMatchTeamToken(raw) {
   let out = String(raw || '').trim();
@@ -1207,7 +1386,7 @@ function parseMatchTeamsOnly(rawText = '', channelName = '') {
 
   // Reject outright if the raw text is clearly a non-team sport or studio/magazine/archive show
   if (
-    /\b(memory|memorie|amarcord|archivio|motogp|moto\s*[23e]|formula\s*[123e]|\bf1\b|superbike|\bsbk\b|gran\s*premio|qualifiche|prove\s*libere|sci\s*alpino|slalom|biathlon|ciclismo|giro\s*d['’]?italia|tour\s*de\s*france|vuelta|golf|pga\s*tour|nuoto|atletica|calciomercato|bordocam|highlights|sintesi|conferenza|intervista|paddock|documentario|docufilm|magazine|rubrica|notiziario|rassegna|tg\s*sport|sky\s*sport\s*24|diretta\s*gol|zona\s*gol|studio\s*sport|l['’]originale|speciale\s+|episodio\s*\d|puntata\s*\d|stagione\s*\d)\b/i.test(
+    /\b(memory|memorie|amarcord|archivio|motogp|moto\s*[23e]|formula\s*[123e]|\bf1\b|superbike|\bsbk\b|gran\s*premio|qualifiche|prove\s*libere|sci\s*alpino|slalom|biathlon|ciclismo|giro\s*d['’]?italia|tour\s*de\s*france|vuelta|golf|pga\s*tour|nuoto|atletica|calciomercato|bordocam|highlights|sintesi|conferenza|intervista|paddock|documentario|docufilm|magazine|rubrica|notiziario|rassegna|tg\s*sport|sky\s*sport\s*24|diretta\s*gol|zona\s*gol|l['’]originale|episodio\s*\d|puntata\s*\d|stagione\s*\d)\b/i.test(
       stripped
     )
   ) {
@@ -1223,7 +1402,7 @@ function parseMatchTeamsOnly(rawText = '', channelName = '') {
       const colonIdx = stripped.indexOf(':');
       if (colonIdx > 1 && colonIdx < 48) {
         const afterColon = stripped.slice(colonIdx + 1).trim();
-        if (/\s+(?:vs\.?|v\.?|–|—|-)\s+/i.test(afterColon)) {
+        if (/(?:\s+(?:vs\.?|v\.?|–|—|-)\s+|[A-Za-zÀ-ÿ0-9]-[A-Za-zÀ-ÿ])/i.test(afterColon)) {
           stripped = afterColon;
           continue;
         }
@@ -1231,7 +1410,7 @@ function parseMatchTeamsOnly(rawText = '', channelName = '') {
       const pipeIdx = stripped.indexOf('|');
       if (pipeIdx > 1 && pipeIdx < 48) {
         const afterPipe = stripped.slice(pipeIdx + 1).trim();
-        if (/\s+(?:vs\.?|v\.?|–|—|-)\s+/i.test(afterPipe)) {
+        if (/(?:\s+(?:vs\.?|v\.?|–|—|-)\s+|[A-Za-zÀ-ÿ0-9]-[A-Za-zÀ-ÿ])/i.test(afterPipe)) {
           stripped = afterPipe;
           continue;
         }
@@ -1241,7 +1420,14 @@ function parseMatchTeamsOnly(rawText = '', channelName = '') {
   }
   if (!stripped) return null;
 
-  const sepMatch = stripped.match(/^([A-Za-zÀ-ÿ0-9.'&\s]{2,34}?)\s+(?:vs\.?|v\.?|–|—|-)\s+([A-Za-zÀ-ÿ0-9.'&\s]{2,34}?)(?:\s*[\(\[|·•,].*)?$/i);
+  let sepMatch = stripped.match(/^([A-Za-zÀ-ÿ0-9.'&\s]{2,34}?)\s+(?:vs\.?|v\.?|–|—|-)\s+([A-Za-zÀ-ÿ0-9.'&\s]{2,34}?)(?:\s*[\(\[|·•,].*)?$/i);
+  if (!sepMatch) {
+    // Support compact hyphen e.g. "Napoli-Fiorentina" while protecting Saint-Germain / St-Etienne
+    const compact = stripped.match(/^([A-Za-zÀ-ÿ0-9.'&\s]{3,28}?)[-–—]([A-Za-zÀ-ÿ0-9.'&\s]{3,28}?)(?:\s*[\(\[|·•,].*)?$/);
+    if (compact && !/\b(?:saint|st|al|el|sub|under|u)$/i.test(compact[1].trim())) {
+      sepMatch = compact;
+    }
+  }
   if (!sepMatch) return null;
   const home = cleanMatchTeamToken(sepMatch[1]);
   const away = cleanMatchTeamToken(sepMatch[2]);
@@ -1689,12 +1875,20 @@ export function matchEventToChannel(event, candidateChannels, epgMap = null) {
 
   for (let i = 0; i < candidateChannels.length; i++) {
     const ch = candidateChannels[i];
-    if (!ch || !ch.streamUrl || isExcludedEntertainmentOrCinema(ch) || !isSportsChannel(ch)) continue;
+    if (!ch || !ch.streamUrl) continue;
+    const isSportCh = isSportsChannel(ch);
+    const isGeneralistCh = !isSportCh && isFreeToAirChannel(ch);
+    if (!isSportCh && !isGeneralistCh) continue;
 
     const epg = epgMap ? epgMap.get(ch.id) : null;
     const hasLiveEpg = Boolean(epg && epg.nowTitle && epg.isLive === true && !isNoProgrammingEpgTitle(epg.nowTitle, ch.title));
+    // Generalist channels ONLY match when they have live EPG verifying the broadcast!
+    if (isGeneralistCh && !hasLiveEpg) continue;
+
     // Verify sport compatibility so a Football event NEVER attaches to a Basket/Volley/Ski/Tennis channel!
-    const channelSport = detectSportSlug(`${hasLiveEpg ? epg.nowTitle : ''} ${ch.title} ${ch.category}`);
+    const channelSport = isSportCh
+      ? detectSportSlug(`${hasLiveEpg ? epg.nowTitle : ''} ${ch.title} ${ch.category}`)
+      : detectSportSlug(hasLiveEpg ? epg.nowTitle : '');
     if (channelSport !== 'other' && channelSport !== eventSport) continue;
 
     const epgHay = hasLiveEpg ? normalizeTeamKey(epg.nowTitle) : '';
@@ -1704,16 +1898,16 @@ export function matchEventToChannel(event, candidateChannels, epgMap = null) {
     if (hasLiveEpg && epgHay) {
       const epgHome = homeTokens.some((t) => epgHay.includes(t));
       const epgAway = awayTokens.some((t) => epgHay.includes(t));
-      if (epgHome && epgAway && isLiveSportProgram(epg.nowTitle, epg.description, true, ch.title)) {
+      if (epgHome && epgAway && isLiveSportProgram(epg.nowTitle, epg.description, isSportCh, ch.title, epg.category)) {
         score += 240;
-      } else if ((epgHome || epgAway) && leagueNorm && epgHay.includes(leagueNorm) && isLiveSportProgram(epg.nowTitle, epg.description, true, ch.title)) {
+      } else if ((epgHome || epgAway) && leagueNorm && epgHay.includes(leagueNorm) && isLiveSportProgram(epg.nowTitle, epg.description, isSportCh, ch.title, epg.category)) {
         score += 130;
       }
     }
 
     const chHome = homeTokens.some((t) => chHay.includes(t));
     const chAway = awayTokens.some((t) => chHay.includes(t));
-    if (chHome && chAway && isSportsChannel(ch)) {
+    if (chHome && chAway && isSportCh) {
       score += 180;
     }
 
@@ -2091,6 +2285,97 @@ async function lookupTheSportsDbLeagueBadgeById(idLeague, expectedSportSlug) {
   return await p;
 }
 
+function inferCountryHintForCompetition(label = '', dirCountry = '') {
+  if (dirCountry) return dirCountry;
+  const norm = normalizeTeamKey(label);
+  if (norm.includes('serie') || norm.includes('coppa italia') || norm.includes('supercoppa')) return 'Italy';
+  if (norm.includes('carabao') || norm.includes('efl') || norm.includes('fa cup') || norm.includes('community shield') || norm.includes('premier league') || norm.includes('championship')) return 'England';
+  if (norm.includes('laliga') || norm.includes('copa del rey') || norm.includes('supercopa espana')) return 'Spain';
+  if (norm.includes('austrian') || norm.includes('ofb')) return 'Austria';
+  if (norm.includes('bundesliga') || norm.includes('dfb') || norm.includes('dfl')) return 'Germany';
+  if (norm.includes('ligue') || norm.includes('coupe de france') || norm.includes('coupe de la ligue') || norm.includes('trophee')) return 'France';
+  if (norm.includes('eredivisie') || norm.includes('eerste') || norm.includes('knvb') || norm.includes('dutch')) return 'Netherlands';
+  if (norm.includes('pro league') || norm.includes('challenger') || norm.includes('croky') || norm.includes('belgian')) return 'Belgium';
+  if (norm.includes('portugal') || norm.includes('taca') || norm.includes('supertaca')) return 'Portugal';
+  if (norm.includes('scottish') || norm.includes('spfl')) return 'Scotland';
+  if (norm.includes('swiss')) return 'Switzerland';
+  if (norm.includes('super lig') || norm.includes('turkish')) return 'Turkey';
+  if (norm.includes('greek')) return 'Greece';
+  if (norm.includes('ekstraklasa') || norm.includes('polish')) return 'Poland';
+  if (norm.includes('danish')) return 'Denmark';
+  if (norm.includes('eliteserien') || norm.includes('norwegian')) return 'Norway';
+  if (norm.includes('allsvenskan') || norm.includes('swedish')) return 'Sweden';
+  if (norm.includes('czech')) return 'Czech Republic';
+  if (norm.includes('croatian')) return 'Croatia';
+  if (norm.includes('serbian')) return 'Serbia';
+  if (norm.includes('romanian')) return 'Romania';
+  if (norm.includes('hungarian')) return 'Hungary';
+  if (norm.includes('ukrainian')) return 'Ukraine';
+  if (norm.includes('brasil')) return 'Brazil';
+  if (norm.includes('argentina') || norm.includes('copa de la liga')) return 'Argentina';
+  if (norm.includes('liga mx') || norm.includes('copa mx')) return 'Mexico';
+  if (norm.includes('colombia')) return 'Colombia';
+  if (norm.includes('chile')) return 'Chile';
+  if (norm.includes('mls') || norm.includes('us open cup') || norm.includes('leagues cup')) return 'USA';
+  if (norm.includes('canadian')) return 'Canada';
+  if (norm.includes('j league') || norm.includes('emperor')) return 'Japan';
+  if (norm.includes('korea')) return 'South Korea';
+  if (norm.includes('saudi')) return 'Saudi Arabia';
+  if (norm.includes('australia')) return 'Australia';
+  return '';
+}
+
+function indexTheSportsDbLeaguesList(list, expectedSportSlug = '') {
+  for (let i = 0; i < list.length; i++) {
+    const lg = list[i];
+    if (!lg || !lg.idLeague) continue;
+    const badge = [lg.strBadge, lg.strLogo]
+      .map((u) => String(u || '').trim())
+      .find((u) => u.startsWith('http://') || u.startsWith('https://')) || '';
+    if (!badge) continue;
+    const sportKey = expectedSportSlug || (lg.strSport && matchesExpectedTheSportsDbSport(lg.strSport, 'football') ? 'football' : '');
+    if (sportKey) {
+      const idKey = `${sportKey}:${String(lg.idLeague).trim()}`;
+      if (!theSportsDbLeagueByIdCache.has(idKey)) {
+        theSportsDbLeagueByIdCache.set(idKey, {
+          light: badge,
+          dark: '',
+          name: String(lg.strLeague || '').trim(),
+          id: String(lg.idLeague).trim(),
+          ts: Date.now(),
+        });
+      }
+    }
+  }
+}
+
+async function ensureTheSportsDbCountryLeaguesLoaded(country, sportSlug) {
+  const sportParam = theSportsDbSportQueryParam(sportSlug);
+  if (!country || !sportParam) return [];
+  const key = `${country.toLowerCase()}:${sportSlug}`;
+  if (theSportsDbCountryLeaguesCache.has(key)) return theSportsDbCountryLeaguesCache.get(key);
+  if (inFlightTheSportsDbCountryLeagues.has(key)) return await inFlightTheSportsDbCountryLeagues.get(key);
+
+  const p = (async () => {
+    try {
+      const json = await fetchTheSportsDbJson(
+        `search_all_leagues.php?c=${encodeURIComponent(country)}&s=${encodeURIComponent(sportParam)}`
+      ).catch(() => null);
+      const list = Array.isArray(json?.countries) ? json.countries : (Array.isArray(json?.leagues) ? json.leagues : []);
+      if (list.length > 0) {
+        indexTheSportsDbLeaguesList(list, sportSlug);
+        theSportsDbCountryLeaguesCache.set(key, list);
+      }
+      return list;
+    } finally {
+      inFlightTheSportsDbCountryLeagues.delete(key);
+    }
+  })();
+
+  inFlightTheSportsDbCountryLeagues.set(key, p);
+  return await p;
+}
+
 function resolveTheSportsDbDirectoryEntry(competitionLabel = '', sportSlug = '') {
   const upper = String(competitionLabel || '').toUpperCase().trim();
   const list = THESPORTSDB_LEAGUE_DIRECTORY[sportSlug] || [];
@@ -2101,17 +2386,26 @@ function resolveTheSportsDbDirectoryEntry(competitionLabel = '', sportSlug = '')
   return null;
 }
 
-function scoreLeagueCandidate(queryRaw, candidateRaw) {
+function scoreLeagueCandidate(queryRaw, candidateRaw, wantsWomen = false, wantsYouth = false) {
   const qNorm = normalizeTeamKey(queryRaw);
   const cNorm = normalizeTeamKey(candidateRaw);
   if (!qNorm || !cNorm) return 0;
-  if (qNorm === cNorm) return 100;
-  if (cNorm.includes(qNorm) && qNorm.length >= 4) return 82;
-  if (qNorm.includes(cNorm) && cNorm.length >= 4) return 76;
-  const qWords = qNorm.split(' ').filter((w) => w.length >= 3);
-  const cWords = cNorm.split(' ').filter((w) => w.length >= 3);
-  if (qWords.length > 0 && qWords.every((w) => cWords.includes(w))) return 72;
-  return 0;
+  let score = 0;
+  if (qNorm === cNorm) score = 120;
+  else if (cNorm.includes(qNorm) && qNorm.length >= 4) score = 90;
+  else if (qNorm.includes(cNorm) && cNorm.length >= 5) score = 82;
+  else {
+    const qWords = qNorm.split(' ').filter((w) => w.length >= 2);
+    const cWords = new Set(cNorm.split(' ').filter((w) => w.length >= 2));
+    if (qWords.length >= 2 && qWords.every((w) => cWords.has(w))) score = 84;
+  }
+  if (score > 0) {
+    const isWomen = /\b(women|femmin|frauen|feminino|femenino)\b/i.test(cNorm);
+    const isYouth = /\b(u19|u20|u21|youth|primavera)\b/i.test(cNorm);
+    if (isWomen && !wantsWomen) score -= 55;
+    if (isYouth && !wantsYouth) score -= 55;
+  }
+  return score;
 }
 
 async function searchLeagueViaTheSportsDb(competitionLabel, sportSlug) {
@@ -2133,14 +2427,27 @@ async function searchLeagueViaTheSportsDb(competitionLabel, sportSlug) {
         }
       }
 
-      // 2) Full TheSportsDB all_leagues.php directory strictly filtered by strSport
-      const allLeagues = await ensureTheSportsDbAllLeaguesLoaded();
-      const targetNames = [dirEntry?.leagueName, competitionLabel].filter(Boolean);
+      // 2) Country-scoped search_all_leagues.php (often includes strBadge directly) + full all_leagues.php directory
+      const countryHint = inferCountryHintForCompetition(competitionLabel, dirEntry?.country || '');
+      const [countryLeagues, allLeagues] = await Promise.all([
+        countryHint ? ensureTheSportsDbCountryLeaguesLoaded(countryHint, sportSlug) : Promise.resolve([]),
+        ensureTheSportsDbAllLeaguesLoaded(),
+      ]);
+      const combined = [...countryLeagues, ...allLeagues];
+      const targetNames = Array.from(
+        new Set([dirEntry?.leagueName, ...(dirEntry?.aliases || []), competitionLabel].filter(Boolean))
+      );
+      const joinedTargets = targetNames.join(' ').toLowerCase();
+      const wantsWomen = /\b(women|femminile|wsl|frauen)\b/.test(joinedTargets);
+      const wantsYouth = /\b(primavera|youth|u19|u20|u21)\b/.test(joinedTargets);
+
       let bestLeagueId = '';
+      let bestDirectBadge = '';
+      let bestLeagueTitle = '';
       let bestScore = 0;
 
-      for (let i = 0; i < allLeagues.length; i++) {
-        const lg = allLeagues[i];
+      for (let i = 0; i < combined.length; i++) {
+        const lg = combined[i];
         if (!lg || !lg.idLeague || !matchesExpectedTheSportsDbSport(lg.strSport, sportSlug)) continue;
         const candidates = [lg.strLeague, ...(String(lg.strLeagueAlternate || '').split(/[,;/]/))]
           .map((s) => s.trim())
@@ -2148,16 +2455,33 @@ async function searchLeagueViaTheSportsDb(competitionLabel, sportSlug) {
         let sc = 0;
         for (let t = 0; t < targetNames.length; t++) {
           for (let c = 0; c < candidates.length; c++) {
-            sc = Math.max(sc, scoreLeagueCandidate(targetNames[t], candidates[c]));
+            sc = Math.max(sc, scoreLeagueCandidate(targetNames[t], candidates[c], wantsWomen, wantsYouth));
           }
         }
         if (sc > bestScore) {
           bestScore = sc;
           bestLeagueId = String(lg.idLeague).trim();
+          bestDirectBadge = [lg.strBadge, lg.strLogo]
+            .map((u) => String(u || '').trim())
+            .find((u) => u.startsWith('http://') || u.startsWith('https://')) || '';
+          bestLeagueTitle = String(lg.strLeague || '').trim();
         }
       }
 
-      if (bestLeagueId && bestScore >= 72) {
+      if (bestDirectBadge && bestScore >= 75) {
+        const directFromSearch = {
+          light: bestDirectBadge,
+          dark: '',
+          name: bestLeagueTitle || competitionLabel,
+          id: bestLeagueId,
+          ts: Date.now(),
+        };
+        leagueArtworkCache.set(lk, directFromSearch);
+        schedulePersistArtworkCache();
+        return directFromSearch;
+      }
+
+      if (bestLeagueId && bestScore >= 75) {
         const lookedUp = await lookupTheSportsDbLeagueBadgeById(bestLeagueId, sportSlug);
         if (lookedUp && lookedUp.light) {
           leagueArtworkCache.set(lk, lookedUp);
@@ -2358,6 +2682,7 @@ async function ensureEspnLeagueRosterLoaded(sportPath, slug, sportSlug = 'footba
 async function fetchEspnPublicLiveFallback() {
   const endpoints = [
     { url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard', sport: 'Calcio', sportSlug: 'football' },
+    { url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/ita.coppa_italia/scoreboard', sport: 'Calcio', sportSlug: 'football' },
     { url: 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard', sport: 'Basket', sportSlug: 'basketball' },
     { url: 'https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/scoreboard', sport: 'Basket', sportSlug: 'basketball' },
     { url: 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard', sport: 'NFL', sportSlug: 'american-football' },
@@ -2568,7 +2893,7 @@ export async function resolveSportCardArtwork(card) {
       let awayRec = card.awayLogo ? { logo: card.awayLogo } : null;
 
       const compPromise =
-        !card.leagueLogo && !instantBadges.light && compLabel
+        (!card.leagueLogo || /COPPA ITALIA/i.test(compLabel)) && compLabel
           ? searchLeagueViaTheSportsDb(compLabel, sportSlug).catch(() => null)
           : Promise.resolve(null);
 
@@ -2584,9 +2909,22 @@ export async function resolveSportCardArtwork(card) {
       homeRec = hRes || homeRec;
       awayRec = aRes || awayRec;
 
-      let leagueLogo = card.leagueLogo || instantBadges.light || tsdbComp?.light || '';
-      let leagueDarkLogo = instantBadges.dark || tsdbComp?.dark || '';
+      let leagueLogo = tsdbComp?.light || card.leagueLogo || instantBadges.light || '';
+      let leagueDarkLogo = tsdbComp?.dark || instantBadges.dark || '';
       let leagueName = card.leagueName || tsdbComp?.name || '';
+
+      // Secondary ESPN competition metadata fallback (for league cups & supercups with an ESPN slug)
+      if (!leagueLogo && compLabel && sportSlug === 'football') {
+        const dirEntry = resolveTheSportsDbDirectoryEntry(compLabel, sportSlug);
+        if (dirEntry?.espnSlug) {
+          await ensureEspnLeagueRosterLoaded('soccer', dirEntry.espnSlug, 'football', '', dirEntry.leagueName).catch(() => null);
+          const espnCached = leagueArtworkCache.get(`football:${normalizeTeamKey(dirEntry.leagueName)}`);
+          if (espnCached?.light) {
+            leagueLogo = espnCached.light;
+            leagueName = leagueName || dirEntry.leagueName;
+          }
+        }
+      }
 
       // Inherit competition logo when BOTH matched teams belong to the SAME league in the SAME sport
       if (!leagueLogo && homeRec?.leagueLogo && awayRec?.leagueLogo && homeRec.leagueLogo === awayRec.leagueLogo) {
@@ -2636,12 +2974,13 @@ export async function fetchLiveSportEvents({ forceRefresh = false } = {}) {
   let source = 'thesportsdb';
   let error = '';
 
-  const [tsdbEvents, espnEvents] = await Promise.all([
+  const [tsdbEvents, espnEvents, coppaItaliaBadge] = await Promise.all([
     fetchTheSportsDbDailyEvents().catch((e) => {
       error = e?.message || '';
       return [];
     }),
     fetchEspnPublicLiveFallback().catch(() => []),
+    lookupTheSportsDbLeagueBadgeById('4506', 'football').catch(() => null),
     // Warm core Italian & top European TheSportsDB rosters (1 call per league -> every team crest + league badge!)
     ensureTheSportsDbLeagueRosterLoaded('football', 'Italian Serie A', '4332'),
     ensureTheSportsDbLeagueRosterLoaded('football', 'Italian Serie B', '4394'),
@@ -2654,6 +2993,16 @@ export async function fetchLiveSportEvents({ forceRefresh = false } = {}) {
     ensureTheSportsDbLeagueRosterLoaded('basketball', 'Italian Lega Basket Serie A', '4433'),
     ensureTheSportsDbLeagueRosterLoaded('basketball', 'NBA', '4387'),
   ]);
+
+  if (coppaItaliaBadge?.light) {
+    leagueArtworkCache.set('football:coppa italia', {
+      light: coppaItaliaBadge.light,
+      dark: coppaItaliaBadge.dark || coppaItaliaBadge.light,
+      name: coppaItaliaBadge.name || 'Coppa Italia',
+      ts: Date.now(),
+    });
+    schedulePersistArtworkCache();
+  }
 
   indexTeamCrestsFromEvents(tsdbEvents);
   indexTeamCrestsFromEvents(espnEvents);
@@ -2674,7 +3023,7 @@ export async function fetchLiveSportEvents({ forceRefresh = false } = {}) {
   pushUnique(espnEvents);
 
   catalogEvents = mergedCatalog.sort((a, b) => b.priority - a.priority);
-  events = catalogEvents.filter((e) => e.isLive).slice(0, 40);
+  events = catalogEvents.filter((e) => e.isLive);
   if (tsdbEvents.length === 0 && espnEvents.length > 0) {
     source = 'espn-fallback';
   }

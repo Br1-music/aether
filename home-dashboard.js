@@ -106,7 +106,14 @@ function buildInterleavedLiveNow(liveList, epgMap, maxCount = 18) {
  * Build Android's editorial Hero Carousel (2 live : 1 movie : 2 live : 1 series pattern, up to 10 slides).
  */
 function buildFeaturedHeroSlides(liveNow, movies, series, epgMap) {
-  const topLive = liveNow.slice(0, 6);
+  const topLive = liveNow
+    .filter((ch) => {
+      const sky25x = parseSkySport25xChannel(ch);
+      if (!sky25x) return true;
+      const epg = epgMap ? epgMap.get(ch.id) : null;
+      return Boolean(epg && epg.isLive !== false && !isNoProgrammingEpgTitle(epg.nowTitle, ch.title));
+    })
+    .slice(0, 6);
   const topMovies = seededShuffle(
     movies.filter((m) => Boolean(m.logo)).slice(0, 80),
     21
@@ -123,18 +130,12 @@ function buildFeaturedHeroSlides(liveNow, movies, series, epgMap) {
 
   const pushLive = (ch) => {
     const epg = epgMap ? epgMap.get(ch.id) : null;
-    const sky25x = parseSkySport25xChannel(ch);
-    const isSkyStandby = Boolean(
-      sky25x && (!epg || epg.isLive === false || isNoProgrammingEpgTitle(epg.nowTitle, ch.title))
-    );
-    const nowTitle = isSkyStandby
-      ? `Sky Sport ${sky25x.channelNumber}`
-      : (epg && epg.nowTitle ? epg.nowTitle : ch.title);
-    const tagline = isSkyStandby
-      ? 'Nessuna programmazione'
-      : epg && epg.nowTitle
-        ? `${ch.title}${epg.nextTitle ? ` · A seguire: ${epg.nextTitle}` : ''}`
-        : `${ch.category || 'Live TV'} · In diretta ora`;
+    const nowTitle = epg && epg.nowTitle && !isNoProgrammingEpgTitle(epg.nowTitle, ch.title)
+      ? epg.nowTitle
+      : ch.title;
+    const tagline = epg && epg.nowTitle && !isNoProgrammingEpgTitle(epg.nowTitle, ch.title)
+      ? `${ch.title}${epg.nextTitle ? ` · A seguire: ${epg.nextTitle}` : ''}`
+      : `${ch.category || 'Live TV'} · In diretta ora`;
     slides.push({
       id: `hero_live_${ch.id}`,
       kind: 'live',
@@ -142,13 +143,11 @@ function buildFeaturedHeroSlides(liveNow, movies, series, epgMap) {
       tagline,
       title: nowTitle,
       subtitle: ch.title,
-      overview: isSkyStandby
-        ? `Canale dedicato Sky Sport ${sky25x.channelNumber}.`
-        : (epg && epg.description ? epg.description : `Guarda ${ch.title} in diretta streaming ad alta fluidità.`),
+      overview: epg && epg.description ? epg.description : `Guarda ${ch.title} in diretta streaming ad alta fluidità.`,
       artworkUrl: '',
-      logoUrl: isSkyStandby ? './sky-sport-logo.png?v=2026' : (ch.logo || ''),
+      logoUrl: ch.logo || '',
       rating: '',
-      progress: isSkyStandby ? 0 : (epg && typeof epg.progress === 'number' ? epg.progress : 0),
+      progress: epg && typeof epg.progress === 'number' ? epg.progress : 0,
       item: ch,
     });
   };
@@ -387,13 +386,12 @@ export function buildHomeDashboardState({
     .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
     .slice(0, 12);
 
-  // Dedicated playable Sports channels (primary) + ONLY the 7 Italian FTA sport-capable channels
-  // (Rai 1-3, Canale 5, Italia 1, TV8, 20 Mediaset) strictly gated to unmistakable LIVE sporting events!
+  // Dedicated playable Sports channels + all generalist FTA channels capable of airing live sport events
   const playableLive = live.filter((ch) => Boolean(ch && ch.streamUrl && String(ch.streamUrl).trim()));
   const allSportChannels = playableLive.filter(isSportsChannel);
   const ftaSportCapableChannels = playableLive.filter((ch) => !isSportsChannel(ch) && isFreeToAirChannel(ch));
   const candidatePass1Channels = allSportChannels.concat(ftaSportCapableChannels);
-  const candidateSportChannels = allSportChannels;
+  const candidateAllSportEligible = candidatePass1Channels;
 
   const sportCatCounts = new Map();
   for (let i = 0; i < allSportChannels.length; i++) {
@@ -409,7 +407,7 @@ export function buildHomeDashboardState({
     }
   });
 
-  // Build LIVE-ONLY sport events strictly backed by real playable sports channels & live EPG
+  // Build LIVE-ONLY sport events strictly backed by real playable sports/generalist channels & live EPG
   const apiLiveEvents = sportsState && Array.isArray(sportsState.events)
     ? sportsState.events.filter((e) => e && e.isLive)
     : [];
@@ -421,31 +419,53 @@ export function buildHomeDashboardState({
   const usedChannelIds = new Set();
   const usedSky25xNumbers = new Set();
 
+  const qualityRank = (title) => {
+    const up = String(title || '').toUpperCase();
+    if (/\b4K\b|\bUHD\b/.test(up)) return 4;
+    if (/\bFHD\b|\b1080/.test(up)) return 3;
+    if (/\bHD\b|\b720/.test(up)) return 2;
+    return 1;
+  };
+
   // Pass 1: Real EPG live sporting events airing RIGHT NOW on dedicated Sports channels (primary)
-  // or unmistakable live sport broadcasts on the 7 Italian FTA sport-capable channels
+  // or live sporting events on generalist TV channels (Mediaset, Rai, TV8, Nove, La7, etc.).
+  // Order Sky 251–259 highest quality first so best active stream wins per channel number; idle Sky 251–259 are EXCLUDED.
+  const orderedPass1 = candidatePass1Channels.slice().sort((a, b) => {
+    const sa = parseSkySport25xChannel(a);
+    const sb = parseSkySport25xChannel(b);
+    if (sa && sb && sa.channelNumber === sb.channelNumber) {
+      return qualityRank(b.title) - qualityRank(a.title);
+    }
+    return 0;
+  });
+
   if (epgMap && epgMap.size > 0) {
-    for (let i = 0; i < candidatePass1Channels.length; i++) {
-      const ch = candidatePass1Channels[i];
+    for (let i = 0; i < orderedPass1.length; i++) {
+      const ch = orderedPass1[i];
       if (!ch || !ch.streamUrl) continue;
       const isSportCat = isSportsChannel(ch);
       if (!isSportCat && !isFreeToAirChannel(ch)) continue;
       const epg = epgMap.get(ch.id);
       if (!epg || !epg.nowTitle || epg.isLive !== true) continue;
 
-      if (!isLiveSportProgram(epg.nowTitle, epg.description, isSportCat, ch.title)) continue;
+      if (!isLiveSportProgram(epg.nowTitle, epg.description, isSportCat, ch.title, epg.category)) continue;
 
       const sky25x = parseSkySport25xChannel(ch);
       if (sky25x && usedSky25xNumbers.has(sky25x.channelNumber)) continue;
 
-      const parsed = parseSportMatchFromText(epg.nowTitle, ch.title, ch.category);
+      const epgAndChanCategory = [ch.category, epg.category].filter(Boolean).join(' | ');
+      const parsed = parseSportMatchFromText(epg.nowTitle, ch.title, epgAndChanCategory);
       const timeDisplay = epg.timeStart || (epg.timeRange ? epg.timeRange.split('-')[0].trim() : '') || '';
+      const hasFtaCoppaItaliaDesc = !isSportCat && /\bcoppa\s+italia\b/i.test(`${epg.category || ''} ${epg.description || ''}`);
 
       if (parsed) {
         const apiMatch = findMatchingApiSportsEvent(parsed.homeTeam, parsed.awayTeam, apiCatalogEvents, parsed.sportSlug);
-        const sportSlug = (apiMatch && apiMatch.sportSlug) || parsed.sportSlug || detectSportSlug(`${epg.nowTitle} ${ch.title} ${ch.category}`);
-        const compLabel = (apiMatch && apiMatch.competitionLabel) || parsed.competitionLabel || '';
+        const sportSlug = (apiMatch && apiMatch.sportSlug) || parsed.sportSlug || detectSportSlug(`${epg.nowTitle} ${epg.category || ''} ${ch.title} ${ch.category}`);
+        const compLabel = hasFtaCoppaItaliaDesc && !/COPPA ITALIA/i.test(parsed.competitionLabel || '')
+          ? 'COPPA ITALIA'
+          : (apiMatch && apiMatch.competitionLabel) || parsed.competitionLabel || '';
         const compBadges = instantCompetitionBadges(compLabel, parsed.broadcaster, sportSlug);
-        const leagueLogo = (apiMatch && apiMatch.leagueLogo) || compBadges.dark || compBadges.light || '';
+        const leagueLogo = compBadges.light || compBadges.dark || (apiMatch && apiMatch.leagueLogo) || '';
 
         usedChannelIds.add(ch.id);
         if (sky25x) usedSky25xNumbers.add(sky25x.channelNumber);
@@ -471,13 +491,15 @@ export function buildHomeDashboardState({
         });
       } else {
         // Non-team live sporting event verified LIVE in EPG.
-        // Detect sport & competition from epg.nowTitle FIRST (NEVER from channel promo epg.description!).
-        const broadcaster = detectBroadcaster(ch.title, ch.category, epg.nowTitle);
+        const broadcaster = detectBroadcaster(ch.title, epgAndChanCategory, epg.nowTitle);
         const titleOnly = String(epg.nowTitle || '').trim();
-        const titleAndCh = `${titleOnly} ${ch.title}`;
-        let sportSlug = detectSportSlug(titleOnly);
+        const titleWithEpgCat = [titleOnly, epg.category].filter(Boolean).join(' ');
+        const titleAndCh = `${titleWithEpgCat} ${ch.title}`;
+        let sportSlug = detectSportSlug(titleWithEpgCat);
         if (sportSlug === 'other') sportSlug = detectSportSlug(titleAndCh);
-        const competition = detectCompetition(titleOnly, sportSlug) || detectCompetition(titleAndCh, sportSlug);
+        const competition = (hasFtaCoppaItaliaDesc ? 'COPPA ITALIA' : '') ||
+          detectCompetition(titleWithEpgCat, sportSlug) ||
+          detectCompetition(titleAndCh, sportSlug);
         const compBadges = instantCompetitionBadges(competition, broadcaster, sportSlug);
 
         usedChannelIds.add(ch.id);
@@ -507,17 +529,27 @@ export function buildHomeDashboardState({
     }
   }
 
-  // Pass 2: TheSportsDB / ESPN live fixtures matched STRICTLY to dedicated sports channels with live EPG or event-named channel
+  // Pass 2: TheSportsDB / ESPN live fixtures matched to dedicated sports channels OR generalist channels with matching live EPG
   for (let i = 0; i < apiLiveEvents.length; i++) {
     const ev = apiLiveEvents[i];
     if (!ev || !ev.isLive) continue;
-    const matchedChannel = matchEventToChannel(ev, candidateSportChannels, epgMap);
-    if (!matchedChannel || !matchedChannel.streamUrl || usedChannelIds.has(matchedChannel.id) || !isSportsChannel(matchedChannel)) continue;
+    const matchedChannel = matchEventToChannel(ev, candidateAllSportEligible, epgMap);
+    if (!matchedChannel || !matchedChannel.streamUrl || usedChannelIds.has(matchedChannel.id)) continue;
+
+    const isSportCh = isSportsChannel(matchedChannel);
+    const epg = epgMap ? epgMap.get(matchedChannel.id) : null;
+    if (!isSportCh) {
+      if (!isFreeToAirChannel(matchedChannel) || !epg || epg.isLive !== true || isNoProgrammingEpgTitle(epg.nowTitle, matchedChannel.title)) {
+        continue;
+      }
+    } else if (parseSkySport25xChannel(matchedChannel)) {
+      // Never pull an idle Sky 251-259 channel without active live EPG!
+      if (!epg || epg.isLive !== true || isNoProgrammingEpgTitle(epg.nowTitle, matchedChannel.title)) continue;
+    }
 
     const sky25x = parseSkySport25xChannel(matchedChannel);
     if (sky25x && usedSky25xNumbers.has(sky25x.channelNumber)) continue;
 
-    const epg = epgMap ? epgMap.get(matchedChannel.id) : null;
     const timeDisplay = (epg && epg.timeStart) || ev.kickoffTime || '';
     const broadcaster = detectBroadcaster(matchedChannel.title, matchedChannel.category, epg ? epg.nowTitle : '');
     const stageStyle =
@@ -527,7 +559,7 @@ export function buildHomeDashboardState({
       broadcaster === 'COMO_TV' ||
       broadcaster === 'ESPN'
         ? 'network'
-        : broadcaster === 'DAZN'
+        : broadcaster === 'DAZN' || broadcaster === 'MEDIASET'
           ? 'split'
           : ev.stageStyle || 'split';
 
@@ -544,49 +576,6 @@ export function buildHomeDashboardState({
     });
   }
 
-  // Pass 3: Sky Sport 251–259 channels without active programming -> frameless Sky Sport SVG + transparent watermark
-  const sky25xBestByNumber = new Map();
-  const qualityRank = (title) => {
-    const up = String(title || '').toUpperCase();
-    if (/\b4K\b|\bUHD\b/.test(up)) return 4;
-    if (/\bFHD\b|\b1080/.test(up)) return 3;
-    if (/\bHD\b|\b720/.test(up)) return 2;
-    return 1;
-  };
-  for (let i = 0; i < allSportChannels.length; i++) {
-    const ch = allSportChannels[i];
-    const parsed25x = parseSkySport25xChannel(ch);
-    if (!parsed25x) continue;
-    const num = parsed25x.channelNumber;
-    if (usedSky25xNumbers.has(num) || usedChannelIds.has(ch.id)) continue;
-    const epg = epgMap ? epgMap.get(ch.id) : null;
-    const hasActiveProgram = Boolean(
-      epg &&
-      epg.isLive !== false &&
-      isLiveSportProgram(epg.nowTitle, '', true, ch.title)
-    );
-    if (hasActiveProgram) continue;
-    const prev = sky25xBestByNumber.get(num);
-    if (!prev || qualityRank(ch.title) > qualityRank(prev.title)) {
-      sky25xBestByNumber.set(num, ch);
-    }
-  }
-
-  const skyStandbyCards = Array.from(sky25xBestByNumber.entries())
-    .sort((a, b) => a[0] - b[0])
-    .map(([channelNumber, ch]) => ({
-      id: `sky_standby_${channelNumber}_${ch.id}`,
-      kind: 'sky_standby',
-      isLive: false,
-      channelNumber,
-      broadcasterHint: 'SKY',
-      timeDisplay: '',
-      title: `Sky Sport ${channelNumber}`,
-      matchedChannel: ch,
-    }));
-
-  const combinedSportCards = liveSportCards.concat(skyStandbyCards);
-
   // Favorites split by type
   const favoriteLive = live.filter((c) => favoritesSet.has(c.id));
   const favoriteMovies = movies.filter((m) => favoritesSet.has(m.id));
@@ -596,20 +585,18 @@ export function buildHomeDashboardState({
   const recommendations = buildRecommendations(movies, series, favoritesSet, continueWatching);
   const smartTips = buildSmartTips({
     continueWatching,
-    sportEvents: combinedSportCards,
+    sportEvents: liveSportCards,
     liveNow,
     movies,
     series,
     primarySportCategory,
   });
 
-  const visibleSportEvents = liveSportCards.slice(0, 24).concat(skyStandbyCards);
-
   return {
     liveNow,
     featuredHero,
     continueWatching,
-    sportEvents: visibleSportEvents,
+    sportEvents: liveSportCards,
     allSportChannels,
     primarySportCategory,
     favoriteLive,
@@ -783,6 +770,7 @@ export class HomeDashboardController {
     this.heroTmdbMap = new Map();
     this._heroTmdbToken = 0;
     this._sportRenderToken = 0;
+    this._verifiedApiCardIds = new Set();
   }
 
   pauseAutoAdvance() {
@@ -1788,16 +1776,18 @@ export class HomeDashboardController {
     body.append(matchup, meta);
     card.append(stage, body);
 
-    // On-demand async API-Sports + ESPN logo hydration for ANY missing team crest or competition badge
+    // On-demand async TheSportsDB + ESPN logo hydration for missing crests or competition badges (including Coppa Italia API verification)
     const needsHome = !ev.homeLogo || this.failedUrls.has(ev.homeLogo);
     const needsAway = !ev.awayLogo || this.failedUrls.has(ev.awayLogo);
-    const needsLeague = !leagueLogoUrl || this.failedUrls.has(leagueLogoUrl);
+    const needsCoppaItaliaVerify = /COPPA ITALIA/i.test(ev.competitionLabel || '') && !this._verifiedApiCardIds.has(ev.id);
+    const needsLeague = !leagueLogoUrl || this.failedUrls.has(leagueLogoUrl) || needsCoppaItaliaVerify;
     if (needsHome || needsAway || needsLeague) {
+      if (needsCoppaItaliaVerify) this._verifiedApiCardIds.add(ev.id);
       resolveSportCardArtwork({
         ...ev,
         homeLogo: needsHome ? '' : ev.homeLogo,
         awayLogo: needsAway ? '' : ev.awayLogo,
-        leagueLogo: needsLeague ? '' : leagueLogoUrl,
+        leagueLogo: (!leagueLogoUrl || this.failedUrls.has(leagueLogoUrl)) ? '' : leagueLogoUrl,
       }).then((art) => {
         if (!art || renderToken !== this._sportRenderToken || !card.isConnected) return;
         if (art.homeLogo && !this.failedUrls.has(art.homeLogo) && (needsHome || art.homeLogo !== ev.homeLogo)) {
@@ -1816,7 +1806,7 @@ export class HomeDashboardController {
           ev.competitionLabel = art.leagueName;
           leagueSpan.textContent = `${art.leagueName} · `;
         }
-        if (resolvedLeague && !this.failedUrls.has(resolvedLeague) && needsLeague) {
+        if (resolvedLeague && !this.failedUrls.has(resolvedLeague) && (needsLeague || resolvedLeague !== leagueLogoUrl)) {
           ev.leagueLogo = art.leagueLogo || resolvedLeague;
           ev.leagueDarkLogo = art.leagueDarkLogo || '';
           if (centerTileRef) {
@@ -1924,14 +1914,19 @@ export class HomeDashboardController {
 
     card.append(stage, body);
 
-    // On-demand async competition logo resolution for non-team sports (Golf, Tennis, F1, MotoGP, Cycling, etc.)
-    if (!ev.leagueLogo || this.failedUrls.has(ev.leagueLogo)) {
-      resolveSportCardArtwork({ ...ev, leagueLogo: '' }).then((art) => {
+    // On-demand async competition logo resolution & Coppa Italia API verification for non-team sports
+    const needsCoppaVerifyEvent = /COPPA ITALIA/i.test(ev.competitionLabel || '') && !this._verifiedApiCardIds.has(ev.id);
+    if (!ev.leagueLogo || this.failedUrls.has(ev.leagueLogo) || needsCoppaVerifyEvent) {
+      if (needsCoppaVerifyEvent) this._verifiedApiCardIds.add(ev.id);
+      resolveSportCardArtwork({
+        ...ev,
+        leagueLogo: (!ev.leagueLogo || this.failedUrls.has(ev.leagueLogo)) ? '' : ev.leagueLogo,
+      }).then((art) => {
         if (!art || renderToken !== this._sportRenderToken || !card.isConnected) return;
         const resolvedUrl = isLightStage
           ? (art.leagueLogo || art.leagueDarkLogo)
           : (art.leagueDarkLogo || art.leagueLogo);
-        if (resolvedUrl && !this.failedUrls.has(resolvedUrl)) {
+        if (resolvedUrl && !this.failedUrls.has(resolvedUrl) && resolvedUrl !== ev.leagueLogo) {
           ev.leagueLogo = resolvedUrl;
           renderEventCenter(resolvedUrl);
         }
